@@ -8,22 +8,26 @@ const filters = [{ name: "AnySOP project", extensions: ["anysop"] }];
 // projects saved under the app's earlier name (.sopit) still open
 const openFilters = [{ name: "AnySOP project", extensions: ["anysop", "sopit"] }];
 
-export async function openProject() {
+/** `beforeLoad` runs after a file is chosen and can veto replacing the current manual (return false). */
+export async function openProject(beforeLoad?: () => Promise<boolean>) {
   const path = await open({ multiple: false, filters: openFilters });
   if (typeof path !== "string") return;
+  if (beforeLoad && !(await beforeLoad())) return;
   const { project, media } = deserializeProject(await readFile(path));
   useStore.getState().load(project, media, path);
 }
 
-export async function saveProject(saveAs = false) {
+/** Resolves true only if the file was written (false if the user cancelled the save dialog). */
+export async function saveProject(saveAs = false): Promise<boolean> {
   const { project, media, filePath } = useStore.getState();
   let path = filePath;
   if (!path || saveAs) {
     path = await save({ filters, defaultPath: `${project.title || "manual"}.anysop` });
-    if (!path) return;
+    if (!path) return false;
   }
   await writeFile(path, serializeProject(project, media));
   useStore.getState().markSaved(path);
+  return true;
 }
 
 export async function imageSize(png: Uint8Array): Promise<{ width: number; height: number }> {

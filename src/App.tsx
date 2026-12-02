@@ -1,12 +1,18 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 import ExportDialog from "./components/ExportDialog";
 import { Icons } from "./components/icons";
 import ThemePicker from "./components/ThemePicker";
 import StepEditor from "./components/StepEditor";
 import StepList from "./components/StepList";
+import UnsavedDialog from "./components/UnsavedDialog";
 import { openProject, saveProject, toPng } from "./lib/files";
+import { confirmUnsaved } from "./lib/guard";
 import { newProject } from "./lib/model";
 import { useStore } from "./lib/store";
+
+/** True when it is OK to replace or close the open manual (asks about unsaved changes first). */
+const okToLeave = () => confirmUnsaved(() => saveProject());
 
 export default function App() {
   const title = useStore((s) => s.project.title);
@@ -53,6 +59,24 @@ export default function App() {
     };
   }, []);
 
+  // Closing the window with unsaved changes asks first.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    const inTauri = "__TAURI_INTERNALS__" in window;
+    if (inTauri) {
+      void getCurrentWindow().onCloseRequested(async (e) => {
+        e.preventDefault();
+        if (await okToLeave()) await getCurrentWindow().destroy();
+      }).then((u) => { if (cancelled) u(); else unlisten = u; });
+    }
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (!inTauri && useStore.getState().dirty) { e.preventDefault(); e.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => { cancelled = true; unlisten?.(); window.removeEventListener("beforeunload", beforeUnload); };
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -60,7 +84,7 @@ export default function App() {
         void saveProject(e.shiftKey);
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "o") {
         e.preventDefault();
-        void openProject();
+        void openProject(okToLeave);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -71,8 +95,8 @@ export default function App() {
     <div className="app">
       <header>
         <strong className="brand">AnySOP</strong>
-        <button className="hbtn" onClick={() => load(newProject(), {}, null)} title="New manual">{Icons.newDoc}<span>New</span></button>
-        <button className="hbtn" onClick={() => void openProject()} title="Open (⌘/Ctrl+O)">{Icons.open}<span>Open</span></button>
+        <button className="hbtn" onClick={() => void okToLeave().then((ok) => { if (ok) load(newProject(), {}, null); })} title="New manual">{Icons.newDoc}<span>New</span></button>
+        <button className="hbtn" onClick={() => void openProject(okToLeave)} title="Open (⌘/Ctrl+O)">{Icons.open}<span>Open</span></button>
         <button className={`hbtn${!dirty && filePath ? " quiet" : ""}`} onClick={() => void saveProject()} title="Save (⌘/Ctrl+S)">
           {Icons.save}<span>Save</span>{dirty && <i className="dirty" title="Unsaved changes" />}
         </button>
@@ -97,6 +121,7 @@ export default function App() {
         <StepEditor />
       </main>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      <UnsavedDialog />
     </div>
   );
 }
