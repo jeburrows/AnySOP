@@ -3,8 +3,8 @@ import { toPng } from "../lib/files";
 import { runExport, type Format } from "../lib/export/run";
 import { loadGoogleFont, POPULAR_FONTS } from "../lib/export/googleFonts";
 import {
-  FONT_ROLES, LAYOUTS, TEMPLATES, isValidFontName, resolveColors, templateInfo,
-  type ColorSet, type ExportOptions, type FontChoice, type FontRole, type Layout, type TemplateId,
+  FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES, isValidFontName, resolveColors, templateInfo,
+  type ColorSet, type ExportOptions, type FontChoice, type FontRole, type ImageRadius, type Layout, type TemplateId,
 } from "../lib/export/options";
 import {
   cleanName, fromSettings, loadLast, loadPresets, nameTaken, saveLast, savePresets, toSettings, type Preset,
@@ -201,6 +201,11 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
                 </select>
               </label>
               <p className="hint">{layoutHint}{format === "html" ? " (HTML applies page breaks when printed.)" : ""}</p>
+              <label>Screenshot corners
+                <select value={o.imageRadius} onChange={(e) => set({ imageRadius: e.target.value as ImageRadius })}>
+                  {IMAGE_RADII.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+              </label>
               {format === "pdf" && (
                 <label>Page size
                   <select value={o.pageSize} onChange={(e) => set({ pageSize: e.target.value as ExportOptions["pageSize"] })}>

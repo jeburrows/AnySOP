@@ -153,3 +153,28 @@ describe("layouts, colors, fonts", () => {
     expect(html2(many, imgs, { ...DEFAULT_EXPORT, layout: "together" })).toContain("break-inside: avoid");
   });
 });
+
+describe("screenshot corners", () => {
+  const one: Project = { ...project, steps: [mk({ id: "s1", title: "Shot", image: { mediaId: "m", width: 640, height: 360, alt: "" } })] };
+  const im = new Map([["s1", png(640, 360, [30, 120, 200])]]);
+  it("sets the radius in HTML", () => {
+    expect(html2(one, im, { ...DEFAULT_EXPORT, imageRadius: "large" })).toContain("border-radius: 20px;");
+    expect(html2(one, im, { ...DEFAULT_EXPORT, imageRadius: "none" })).toContain("border-radius: 0px;");
+  });
+  it("clips the image to a rounded path in the PDF, and only then", async () => {
+    const { PDFDocument, PDFName } = await import("pdf-lib");
+    const stream = async (imageRadius: ExportOptions["imageRadius"]) => {
+      const bytes = await exportPdf(one, im, { ...DEFAULT_EXPORT, imageRadius });
+      if (imageRadius === "large") writeFileSync("/tmp/sop-rounded.pdf", bytes);
+      const doc = await PDFDocument.load(bytes);
+      const { PDFArray, decodePDFRawStream } = await import("pdf-lib");
+      const node = doc.context.lookup(doc.getPage(0).node.get(PDFName.of("Contents")));
+      const streams = node instanceof PDFArray ? node.asArray().map((r) => doc.context.lookup(r)) : [node];
+      return streams.map((st) => new TextDecoder("latin1").decode(decodePDFRawStream(st as never).decode())).join("\n");
+    };
+    const rounded = await stream("large"), square = await stream("none");
+    expect(rounded).toMatch(/ c\n/); // curve segments
+    expect(rounded).toMatch(/W\nn\n/); // clip
+    expect(square).not.toMatch(/W\nn\n/);
+  });
+});

@@ -5,6 +5,16 @@ export type PageSize = "letter" | "a4";
 export type Layout = "condensed" | "together" | "perPage";
 
 /** headline/subHeadline match the font roles; title only matters on templates with a header band. */
+/** Corner rounding for screenshots in PDF and HTML exports. */
+export type ImageRadius = "none" | "small" | "medium" | "large";
+export const IMAGE_RADII: { id: ImageRadius; name: string; px: number }[] = [
+  { id: "none", name: "Square", px: 0 },
+  { id: "small", name: "Small", px: 6 },
+  { id: "medium", name: "Medium", px: 12 },
+  { id: "large", name: "Large", px: 20 },
+];
+export const imageRadiusPx = (id: ImageRadius) => IMAGE_RADII.find((r) => r.id === id)?.px ?? 0;
+
 export interface ColorSet { title: string; headline: string; subHeadline: string; body: string }
 /** Colors the user has changed; anything missing follows the template and accent. */
 export type ColorOverrides = Partial<ColorSet>;
@@ -25,6 +35,7 @@ export interface ExportOptions {
   accent: string; // #rrggbb
   fonts: Record<FontRole, FontChoice>;
   layout: Layout;
+  imageRadius: ImageRadius;
   pageSize: PageSize;
   footerText: string;
   logo: { png: Uint8Array; width: number; height: number } | null;
@@ -41,6 +52,7 @@ export const DEFAULT_EXPORT: ExportOptions = {
     body: { family: "sans", google: "" },
   },
   layout: "together",
+  imageRadius: "small",
   pageSize: "letter",
   footerText: "",
   logo: null,

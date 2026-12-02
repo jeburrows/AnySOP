@@ -1,10 +1,10 @@
 import MarkdownIt from "markdown-it";
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFFont, PDFPage, StandardFonts, appendBezierCurve, clip, closePath, endPath, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setLineWidth, setStrokingColor, stroke } from "pdf-lib";
 import type { Project } from "../model";
 import { planSteps, stripMarkdown } from "./common";
 import { faceBytes, type LoadedFont } from "./googleFonts";
-import { googleName, headingColor, hexToRgb, resolveColors, templateInfo, type ExportOptions, type FontChoice, type Layout } from "./options";
+import { googleName, headingColor, hexToRgb, imageRadiusPx, resolveColors, templateInfo, type ExportOptions, type FontChoice, type Layout } from "./options";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -172,6 +172,33 @@ export async function exportPdf(
 
   const fontFor = (r: Run, set: FontSet) => (r.code ? fonts.mono : r.bold && r.italic ? set.boldItalic : r.bold ? set.bold : r.italic ? set.italic : set.regular);
 
+  /** Rounded-rectangle outline from (x, y) = bottom-left corner, as PDF path operators. */
+  const roundedPath = (x: number, y: number, w: number, h: number, r: number) => {
+    const k = r * 0.5522847498; // bezier handle length for a quarter circle
+    return [
+      moveTo(x + r, y), lineTo(x + w - r, y),
+      appendBezierCurve(x + w - r + k, y, x + w, y + r - k, x + w, y + r),
+      lineTo(x + w, y + h - r),
+      appendBezierCurve(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h),
+      lineTo(x + r, y + h),
+      appendBezierCurve(x + r - k, y + h, x, y + h - r + k, x, y + h - r),
+      lineTo(x, y + r),
+      appendBezierCurve(x, y + r - k, x + r - k, y, x + r, y),
+      closePath(),
+    ];
+  };
+  /** Screenshot clipped to rounded corners, with a thin matching outline. */
+  const drawRoundedImage = (img: Awaited<ReturnType<PDFDocument["embedPng"]>>, x: number, y: number, w: number, h: number, r: number) => {
+    if (dry) return;
+    page.pushOperators(pushGraphicsState(), ...roundedPath(x, y, w, h, r), clip(), endPath());
+    page.drawImage(img, { x, y, width: w, height: h });
+    page.pushOperators(popGraphicsState());
+    page.pushOperators(
+      pushGraphicsState(), setLineWidth(0.75), setStrokingColor(rgb(0.8, 0.82, 0.85)),
+      ...roundedPath(x, y, w, h, r), stroke(), popGraphicsState(),
+    );
+  };
+
   /** Draw runs with word wrapping, advancing y. */
   const drawRuns = (runs: Run[], x0: number, width: number, size: number, opts: { color?: ReturnType<typeof rgb>; bullet?: string; forceBold?: boolean; set?: FontSet } = {}) => {
     const set = opts.set ?? fonts.body;
@@ -264,8 +291,13 @@ export async function exportPdf(
         const scale = Math.min(w / embedded.width, maxImgH / embedded.height, 1);
         const iw = embedded.width * scale, ih = embedded.height * scale;
         ensure(ih + M.imgGap);
-        rect({ x: x0 - 0.5, y: y - ih - 0.5, width: iw + 1, height: ih + 1, borderColor: rgb(0.8, 0.82, 0.85), borderWidth: 0.75 });
-        if (!dry) page.drawImage(embedded, { x: x0, y: y - ih, width: iw, height: ih });
+        const r = Math.min(imageRadiusPx(o.imageRadius), iw / 2, ih / 2);
+        if (r > 0) {
+          drawRoundedImage(embedded, x0, y - ih, iw, ih, r);
+        } else {
+          rect({ x: x0 - 0.5, y: y - ih - 0.5, width: iw + 1, height: ih + 1, borderColor: rgb(0.8, 0.82, 0.85), borderWidth: 0.75 });
+          if (!dry) page.drawImage(embedded, { x: x0, y: y - ih, width: iw, height: ih });
+        }
         y -= ih + M.imgGap;
       };
       const drawText = () => { if (step.instructions.trim()) drawBlocks(toBlocks(step.instructions), x0, w, M.body); };

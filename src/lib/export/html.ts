@@ -2,7 +2,7 @@ import MarkdownIt from "markdown-it";
 import type { Project } from "../model";
 import { planSteps, stripMarkdown } from "./common";
 import type { LoadedFont } from "./googleFonts";
-import { cssFontStack, googleFontNames, resolveColors, templateInfo, type ExportOptions } from "./options";
+import { cssFontStack, googleFontNames, imageRadiusPx, resolveColors, templateInfo, type ExportOptions } from "./options";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -50,7 +50,7 @@ section.level-2 { margin-left: 24px; } section.level-3 { margin-left: 48px; } se
 .instructions pre { background: #111827; color: #f9fafb; padding: 12px 14px; border-radius: 8px; overflow: auto; }
 .instructions pre code { background: transparent; padding: 0; }
 .shot { margin: ${condensed ? 8 : 12}px 0; }
-.shot img { max-width: ${condensed ? "75%" : "100%"}; height: auto; border: 1px solid #d1d5db; border-radius: ${o.template === "technical" ? "0" : "6px"}; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.shot img { max-width: ${condensed ? "75%" : "100%"}; height: auto; border: 1px solid #d1d5db; border-radius: ${imageRadiusPx(o.imageRadius)}px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 footer.doc { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: .85rem; }
 @media print {
   .page { padding: 0; }

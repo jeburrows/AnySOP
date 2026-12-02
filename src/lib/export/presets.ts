@@ -1,5 +1,5 @@
 import {
-  DEFAULT_EXPORT, FONT_ROLES, LAYOUTS, TEMPLATES, isValidFontName,
+  DEFAULT_EXPORT, FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES, isValidFontName,
   type ColorSet, type ExportOptions, type FontChoice,
 } from "./options";
 
@@ -64,6 +64,7 @@ export function normalizeSettings(raw: unknown): ExportSettings {
     template: TEMPLATES.some((t) => t.id === r.template) ? (r.template as ExportSettings["template"]) : base.template,
     fonts,
     layout: LAYOUTS.some((x) => x.id === r.layout) ? (r.layout as ExportSettings["layout"]) : base.layout,
+    imageRadius: IMAGE_RADII.some((x) => x.id === r.imageRadius) ? (r.imageRadius as ExportSettings["imageRadius"]) : base.imageRadius,
     pageSize: r.pageSize === "a4" || r.pageSize === "letter" ? r.pageSize : base.pageSize,
     footerText: typeof r.footerText === "string" ? r.footerText.slice(0, 200) : "",
     logo,
