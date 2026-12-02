@@ -1,0 +1,102 @@
+import { useEffect, useState } from "react";
+import ExportDialog from "./components/ExportDialog";
+import { Icons } from "./components/icons";
+import ThemePicker from "./components/ThemePicker";
+import StepEditor from "./components/StepEditor";
+import StepList from "./components/StepList";
+import { openProject, saveProject, toPng } from "./lib/files";
+import { newProject } from "./lib/model";
+import { useStore } from "./lib/store";
+
+export default function App() {
+  const title = useStore((s) => s.project.title);
+  const description = useStore((s) => s.project.description);
+  const dirty = useStore((s) => s.dirty);
+  const stepCount = useStore((s) => s.project.steps.length);
+  const filePath = useStore((s) => s.filePath);
+  const { setTitle, setDescription, addStep, load } = useStore.getState();
+  const [exporting, setExporting] = useState(false);
+  useEffect(() => {
+    const p = newProject();
+    load(p, {}, null);
+  }, [load]);
+
+  // Paste an image anywhere (outside text fields) -> new step. Drop image files -> one step each.
+  useEffect(() => {
+    const addFiles = async (files: File[]) => {
+      for (const f of files.filter((f) => f.type.startsWith("image/"))) {
+        const { png, width, height } = await toPng(f);
+        useStore.getState().addImageStep(png, width, height);
+      }
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (files.some((f) => f.type.startsWith("image/"))) {
+        e.preventDefault();
+        void addFiles(files);
+      }
+    };
+    const onDragOver = (e: DragEvent) => e.preventDefault();
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      void addFiles(Array.from(e.dataTransfer?.files ?? []));
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void saveProject(e.shiftKey);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        void openProject();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="app">
+      <header>
+        <strong className="brand">AnySOP</strong>
+        <button className="hbtn" onClick={() => load(newProject(), {}, null)} title="New manual">{Icons.newDoc}<span>New</span></button>
+        <button className="hbtn" onClick={() => void openProject()} title="Open (⌘/Ctrl+O)">{Icons.open}<span>Open</span></button>
+        <button className={`hbtn${!dirty && filePath ? " quiet" : ""}`} onClick={() => void saveProject()} title="Save (⌘/Ctrl+S)">
+          {Icons.save}<span>Save</span>{dirty && <i className="dirty" title="Unsaved changes" />}
+        </button>
+        <button className="hbtn" onClick={() => void saveProject(true)} title="Save as (⇧⌘/Ctrl+S)">{Icons.saveAs}<span>Save as</span></button>
+        <button className="hbtn" onClick={() => setExporting(true)} title="Export to PDF, HTML or Markdown">{Icons.export}<span>Export</span></button>
+        <span className="dim path" title={filePath ?? ""}>{filePath ? filePath.split(/[\\/]/).pop() : "Unsaved"}</span>
+        <ThemePicker />
+      </header>
+      <aside>
+        <section className="side-section">
+          <h4 className="side-head">Manual</h4>
+          <input className="doc-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Manual title" />
+          <textarea className="doc-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (optional, Markdown supported)" />
+        </section>
+        <section className="side-section grow">
+          <h4 className="side-head">Steps <span className="count">{stepCount}</span></h4>
+          <StepList />
+          <button className="add" onClick={addStep}>{Icons.plus}<span>Add step</span></button>
+        </section>
+      </aside>
+      <main>
+        <StepEditor />
+      </main>
+      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+    </div>
+  );
+}

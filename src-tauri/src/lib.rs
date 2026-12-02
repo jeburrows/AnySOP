@@ -1,0 +1,10 @@
+// The Rust side is intentionally thin: it hosts the window and the dialog/fs plugins.
+// Screenshots are taken with the OS's own tools and pasted into the editor.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .run(tauri::generate_context!())
+        .expect("error while running AnySOP");
+}

@@ -1,0 +1,275 @@
+import { useEffect, useMemo, useState } from "react";
+import { toPng } from "../lib/files";
+import { runExport, type Format } from "../lib/export/run";
+import { loadGoogleFont, POPULAR_FONTS } from "../lib/export/googleFonts";
+import {
+  FONT_ROLES, LAYOUTS, TEMPLATES, isValidFontName, resolveColors, templateInfo,
+  type ColorSet, type ExportOptions, type FontChoice, type FontRole, type Layout, type TemplateId,
+} from "../lib/export/options";
+import {
+  cleanName, fromSettings, loadLast, loadPresets, nameTaken, saveLast, savePresets, toSettings, type Preset,
+} from "../lib/export/presets";
+import { loadAccent } from "../lib/theme";
+import { useStore } from "../lib/store";
+
+function useObjectUrl(bytes: Uint8Array | undefined) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!bytes) return setUrl(null);
+    const u = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }));
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [bytes]);
+  return url;
+}
+
+const COLOR_ROWS: { key: keyof ColorSet; label: string; hint: string }[] = [
+  { key: "headline", label: "Headline", hint: "Top-level step headings" },
+  { key: "subHeadline", label: "Sub-headline", hint: "Headings of sub-steps (levels 2 and deeper)" },
+  { key: "body", label: "Body", hint: "Instructions, description and footer" },
+];
+
+type Note = { ok: boolean; text: string };
+
+export default function ExportDialog({ onClose }: { onClose(): void }) {
+  const accent = useMemo(() => loadAccent(), []); // the export always uses the app's theme color
+  const [presets, setPresets] = useState<Preset[]>(loadPresets);
+  const [presetId, setPresetId] = useState(() => {
+    const last = loadLast().presetId;
+    return loadPresets().some((p) => p.id === last) ? last : "";
+  });
+  const [o, setO] = useState<ExportOptions>(() => fromSettings(loadLast().settings, accent));
+  const [format, setFormat] = useState<Format>("pdf");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Note | null>(null);
+  const [fontChecks, setFontChecks] = useState<Partial<Record<FontRole, Note>>>({});
+  const [logoError, setLogoError] = useState("");
+  const [naming, setNaming] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [presetNote, setPresetNote] = useState<Note | null>(null);
+
+  const set = (p: Partial<ExportOptions>) => setO((cur) => ({ ...cur, ...p }));
+  const logoUrl = useObjectUrl(o.logo?.png);
+  const colors = resolveColors(o);
+  const selected = presets.find((p) => p.id === presetId);
+  const settingsJson = useMemo(() => JSON.stringify(toSettings(o)), [o]);
+  const dirty = !!selected && JSON.stringify(selected.settings) !== settingsJson;
+
+  const commitPresets = (next: Preset[], okText: string): boolean => {
+    if (!savePresets(next)) {
+      setPresetNote({ ok: false, text: "Could not save: browser storage is full or unavailable. A smaller logo may help." });
+      return false;
+    }
+    setPresets(next);
+    setPresetNote({ ok: true, text: okText });
+    return true;
+  };
+  const choosePreset = (id: string) => {
+    setPresetId(id);
+    setConfirmDelete(false);
+    setNaming(false);
+    setPresetNote(null);
+    setFontChecks({});
+    setLogoError("");
+    const p = presets.find((x) => x.id === id);
+    if (p) setO(fromSettings(p.settings, accent));
+  };
+  const saveNew = () => {
+    const name = cleanName(newName);
+    if (!name) return setPresetNote({ ok: false, text: "Give the preset a name." });
+    if (nameTaken(presets, name)) return setPresetNote({ ok: false, text: "A preset with that name already exists." });
+    const id = crypto.randomUUID?.() ?? `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    if (commitPresets([...presets, { id, name, settings: toSettings(o) }], `Saved “${name}”.`)) {
+      setPresetId(id);
+      setNaming(false);
+      setNewName("");
+    }
+  };
+  const updateSelected = () => {
+    if (selected) commitPresets(presets.map((p) => (p.id === selected.id ? { ...p, settings: toSettings(o) } : p)), `Updated “${selected.name}”.`);
+  };
+  const deleteSelected = () => {
+    if (!selected) return;
+    if (commitPresets(presets.filter((p) => p.id !== selected.id), `Deleted “${selected.name}”.`)) {
+      setPresetId("");
+      setConfirmDelete(false);
+    }
+  };
+
+  const pickLogo = async (f: File | undefined) => {
+    setLogoError("");
+    if (!f) return;
+    try {
+      const { png, width, height } = await toPng(f);
+      set({ logo: { png, width, height } });
+    } catch (e) {
+      setLogoError(e instanceof Error ? e.message : "That image could not be loaded.");
+    }
+  };
+  const setColor = (k: keyof ColorSet, v: string) => set({ colors: { ...o.colors, [k]: v } });
+  const resetColor = (k: keyof ColorSet) => { const c = { ...o.colors }; delete c[k]; set({ colors: c }); };
+
+  const setFont = (role: FontRole, patch: Partial<FontChoice>) => {
+    set({ fonts: { ...o.fonts, [role]: { ...o.fonts[role], ...patch } } });
+    setFontChecks((c) => ({ ...c, [role]: undefined }));
+  };
+  const checkFont = async (role: FontRole) => {
+    setFontChecks((c) => ({ ...c, [role]: { ok: true, text: "Checking…" } }));
+    try {
+      const f = await loadGoogleFont(o.fonts[role].google);
+      setFontChecks((c) => ({ ...c, [role]: { ok: true, text: `Found “${f.name}” (${f.faces.length} style${f.faces.length === 1 ? "" : "s"}).` } }));
+    } catch (e) {
+      setFontChecks((c) => ({ ...c, [role]: { ok: false, text: e instanceof Error ? e.message : String(e) } }));
+    }
+  };
+
+  const go = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      saveLast(presetId, toSettings(o));
+      const { project, media } = useStore.getState();
+      const path = await runExport(format, project, media, { ...o, accent });
+      if (path) setMsg({ ok: true, text: `Saved ${path}` });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const styled = format !== "markdown";
+  const googleBad = FONT_ROLES.some(({ id }) => o.fonts[id].family === "google" && !isValidFontName(o.fonts[id].google));
+  const layoutHint = LAYOUTS.find((l) => l.id === o.layout)?.hint;
+  const anyGoogle = FONT_ROLES.some(({ id }) => o.fonts[id].family === "google");
+
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="dialog wide" onClick={(e) => e.stopPropagation()}>
+        <h3>Export manual</h3>
+        <div className="dialog-body">
+          <label>Format
+            <select value={format} onChange={(e) => setFormat(e.target.value as Format)}>
+              <option value="pdf">PDF</option>
+              <option value="html">HTML (single file)</option>
+              <option value="markdown">Markdown (zip with images)</option>
+            </select>
+          </label>
+          <label className="chk"><input type="checkbox" checked={o.showStepNumbers} onChange={(e) => set({ showStepNumbers: e.target.checked })} /> Show step numbers</label>
+
+          {styled && (
+            <>
+              <h5>Saved settings</h5>
+              <label>Preset
+                <select value={presetId} onChange={(e) => choosePreset(e.target.value)}>
+                  <option value="">Custom (not saved)</option>
+                  {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <div className="preset-actions">
+                {selected && dirty && <button onClick={updateSelected}>Update “{selected.name}”</button>}
+                {!naming && <button onClick={() => { setNaming(true); setPresetNote(null); }}>Save as new preset…</button>}
+                {selected && !confirmDelete && <button onClick={() => setConfirmDelete(true)}>Delete</button>}
+                {selected && confirmDelete && (
+                  <>
+                    <button className="danger" onClick={deleteSelected}>Delete “{selected.name}”?</button>
+                    <button onClick={() => setConfirmDelete(false)}>Keep</button>
+                  </>
+                )}
+              </div>
+              {naming && (
+                <span className="inline">
+                  <input autoFocus value={newName} maxLength={60} placeholder="Preset name, e.g. IITG branded" onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveNew(); }} />
+                  <button className="primary" onClick={saveNew}>Save</button>
+                  <button onClick={() => { setNaming(false); setPresetNote(null); }}>Cancel</button>
+                </span>
+              )}
+              {selected && dirty && !presetNote && <p className="hint">Changed since “{selected.name}” was saved.</p>}
+              {presetNote && <p className={`hint${presetNote.ok ? "" : " err"}`}>{presetNote.text}</p>}
+              <p className="hint">Presets keep the template, layout, fonts, colors, footer and logo. The accent always follows your app theme color.</p>
+
+              <h5>Layout</h5>
+              <label>Template
+                <select value={o.template} onChange={(e) => set({ template: e.target.value as TemplateId })}>
+                  {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              <label>Steps
+                <select value={o.layout} onChange={(e) => set({ layout: e.target.value as Layout })}>
+                  {LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              </label>
+              <p className="hint">{layoutHint}{format === "html" ? " (HTML applies page breaks when printed.)" : ""}</p>
+              {format === "pdf" && (
+                <label>Page size
+                  <select value={o.pageSize} onChange={(e) => set({ pageSize: e.target.value as ExportOptions["pageSize"] })}>
+                    <option value="letter">US Letter</option>
+                    <option value="a4">A4</option>
+                  </select>
+                </label>
+              )}
+
+              <h5>Fonts</h5>
+              {FONT_ROLES.map(({ id, label, hint }) => {
+                const c = o.fonts[id];
+                const check = fontChecks[id];
+                return (
+                  <div key={id} className="font-role">
+                    <label title={hint}>{label}
+                      <select value={c.family} onChange={(e) => setFont(id, { family: e.target.value as FontChoice["family"] })}>
+                        <option value="sans">Sans-serif</option>
+                        <option value="serif">Serif</option>
+                        <option value="mono">Monospace</option>
+                        <option value="google">Google Font…</option>
+                      </select>
+                    </label>
+                    {c.family === "google" && (
+                      <>
+                        <span className="inline">
+                          <input list="google-fonts" value={c.google} placeholder="e.g. Space Grotesk, Inter, JetBrains Mono" onChange={(e) => setFont(id, { google: e.target.value })} />
+                          <button disabled={!isValidFontName(c.google)} onClick={() => void checkFont(id)}>Check</button>
+                        </span>
+                        {check && <p className={`hint${check.ok ? "" : " err"}`}>{check.text}</p>}
+                      </>
+                    )}
+                    <p className="hint">{hint}</p>
+                  </div>
+                );
+              })}
+              <datalist id="google-fonts">{POPULAR_FONTS.map((f) => <option key={f} value={f} />)}</datalist>
+              {anyGoogle && <p className="hint">Google Fonts are downloaded when you export (internet required) and embedded in the file, so the result works offline.{format === "pdf" ? " In PDFs, Latin characters only; other scripts print as “?”." : ""}</p>}
+
+              <h5>Colors</h5>
+              {[...COLOR_ROWS, ...(templateInfo(o.template).band ? [{ key: "title" as const, label: "Title", hint: "Manual title on the header band" }] : [])].map(({ key, label, hint }) => (
+                <label key={key} title={hint}>{label}
+                  <span className="inline">
+                    {o.colors[key] && <button className="link" onClick={() => resetColor(key)}>Reset</button>}
+                    <input type="color" value={colors[key]} onChange={(e) => setColor(key, e.target.value)} />
+                  </span>
+                </label>
+              ))}
+              <p className="hint">Headline and Sub-headline also color the manual title unless the template has a header band. Colors you haven’t changed follow your app theme color; Reset returns one to that.</p>
+
+              <h5>Branding</h5>
+              <label>Footer text <input value={o.footerText} placeholder="Company name, confidentiality notice…" onChange={(e) => set({ footerText: e.target.value })} /></label>
+              <label>Logo
+                <span className="inline logo-pick">
+                  {logoUrl && <img className="logo-preview" src={logoUrl} alt="Logo preview" />}
+                  <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                  {o.logo && <button onClick={() => set({ logo: null })}>Remove</button>}
+                </span>
+              </label>
+              {logoError && <p className="hint err">{logoError}</p>}
+            </>
+          )}
+        </div>
+        {msg && <p className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
+        <div className="actions">
+          <button onClick={onClose}>Close</button>
+          <button className="primary" disabled={busy || (styled && googleBad)} onClick={() => void go()}>{busy ? "Exporting…" : "Export…"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

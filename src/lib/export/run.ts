@@ -1,0 +1,65 @@
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeFile } from "@tauri-apps/plugin-fs";
+import { strToU8, zipSync } from "fflate";
+import type { MediaMap, Project } from "../model";
+import { planSteps, slugify } from "./common";
+import { flattenStepImage } from "./flatten";
+import { exportHtml } from "./html";
+import { loadGoogleFont, type LoadedFont } from "./googleFonts";
+import { exportMarkdown } from "./markdown";
+import { googleFontNames, type ExportOptions } from "./options";
+import { exportPdf } from "./pdf";
+
+export type Format = "html" | "pdf" | "markdown";
+
+/** Flatten annotations into each step's screenshot. Keyed by step id. */
+async function stepImages(project: Project, media: MediaMap): Promise<Map<string, Uint8Array>> {
+  const out = new Map<string, Uint8Array>();
+  for (const s of project.steps) {
+    const png = s.image ? media[s.image.mediaId] : undefined;
+    if (s.image && png) out.set(s.id, await flattenStepImage(png, s.annotations, s.image.width, s.image.height));
+  }
+  return out;
+}
+
+/** Build the export and ask where to save it. Returns the saved path, or null if the user cancelled. */
+export async function runExport(format: Format, project: Project, media: MediaMap, o: ExportOptions): Promise<string | null> {
+  const base = slugify(project.title);
+  const images = await stepImages(project, media);
+  const google = new Map<string, LoadedFont>();
+  if (format !== "markdown") for (const name of googleFontNames(o)) google.set(name, await loadGoogleFont(name));
+
+  if (format === "markdown") {
+    const md = exportMarkdown(project, { stepNumbers: o.showStepNumbers });
+    if (images.size === 0) {
+      const path = await save({ defaultPath: `${base}.md`, filters: [{ name: "Markdown", extensions: ["md"] }] });
+      if (!path) return null;
+      await writeFile(path, strToU8(md));
+      return path;
+    }
+    // Markdown references images/step-NN.png, so ship manual.md + images/ together as a zip.
+    const files: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = { "manual.md": strToU8(md) };
+    for (const p of planSteps(project)) {
+      const img = images.get(p.step.id);
+      if (img && p.imageName) files[`images/${p.imageName}`] = [img, { level: 0 }];
+    }
+    const path = await save({ defaultPath: `${base}-markdown.zip`, filters: [{ name: "Zip archive", extensions: ["zip"] }] });
+    if (!path) return null;
+    await writeFile(path, zipSync(files));
+    return path;
+  }
+
+  if (format === "html") {
+    const html = exportHtml(project, images, o, google);
+    const path = await save({ defaultPath: `${base}.html`, filters: [{ name: "HTML", extensions: ["html"] }] });
+    if (!path) return null;
+    await writeFile(path, strToU8(html));
+    return path;
+  }
+
+  const pdf = await exportPdf(project, images, o, google);
+  const path = await save({ defaultPath: `${base}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+  if (!path) return null;
+  await writeFile(path, pdf);
+  return path;
+}
