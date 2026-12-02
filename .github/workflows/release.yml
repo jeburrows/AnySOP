@@ -1,0 +1,68 @@
+name: Release
+
+# Push a tag like v0.1.0 to build installers for macOS (Apple silicon + Intel) and Windows.
+# The result is a DRAFT release: review the files, then publish it from the Releases page.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-latest
+            args: --target x86_64-apple-darwin
+          - name: Windows
+            os: windows-latest
+            args: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag must match the app version
+        shell: bash
+        run: |
+          pkg="v$(node -p "require('./package.json').version")"
+          tauri="v$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          echo "tag=${GITHUB_REF_NAME} package.json=${pkg} tauri.conf.json=${tauri}"
+          test "${GITHUB_REF_NAME}" = "${pkg}" && test "${pkg}" = "${tauri}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.os, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: AnySOP ${{ github.ref_name }}
+          releaseBody: |
+            Installers for macOS (Apple silicon and Intel) and Windows.
+
+            These builds are not code-signed yet, so your system will warn you the first time you open the app.
+            See "Installing" in the README for how to open it.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

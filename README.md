@@ -1,8 +1,39 @@
 # AnySOP
 
-Create step-by-step instruction manuals and standard operating procedures: paste screenshots, annotate them, write Markdown instructions, reorder (and nest) steps, and export to PDF, HTML and Markdown with your own fonts, colors, logo and layout. Windows and macOS, built with Tauri 2 + React/TypeScript.
+Create step-by-step instruction manuals and standard operating procedures (SOPs). Paste screenshots, annotate them, write Markdown instructions, reorder and nest steps, then export a polished PDF, HTML page or Markdown bundle. Works on macOS and Windows.
+
+<!-- Add screenshots here, e.g. docs/screenshots/editor.png and docs/screenshots/export.png -->
 
 > Status: early development (0.1). Projects save as `.anysop` files (older `.sopit` files still open).
+
+## Features
+
+- **Screenshots in seconds:** take a screenshot with your system tool (macOS ⇧⌘4, Windows ⊞⇧S), then paste it into AnySOP (⌘/Ctrl+V) or drop image files onto the window. Each image becomes a step.
+- **Annotations:** lines and arrows, rectangles, ovals, highlights, blur, text labels and numbered markers, plus crop, undo/redo and reorder-in-front/behind.
+- **Markdown instructions:** a formatting toolbar and shortcuts (⌘/Ctrl+B, I, K), list continuation, and a live preview.
+- **Nested steps:** up to five levels, with drag-and-drop ordering and automatic numbering (1, 1.1, 1.1.1).
+- **Three exports:** PDF, a single self-contained HTML file, and Markdown with images.
+- **Branding:** Clean, Corporate and Technical templates; three page layouts (condensed, keep steps together, one step per page); separate Headline, Sub-headline and Body fonts, including any Google Font; colors; logo (PNG, JPEG or SVG); footer text; rounded screenshot corners; and saved export presets.
+- **Your theme color:** pick any accent color for the app.
+
+## Installing
+
+Download the latest installer from the [Releases](https://github.com/jeburrows/AnySOP/releases) page.
+
+The installers are not code-signed yet, so your computer will warn you the first time:
+
+- **macOS:** if it says the app can't be opened, right-click AnySOP in Applications and choose **Open**, or go to System Settings → Privacy & Security and choose **Open Anyway**. If it says the app is "damaged", run `xattr -dr com.apple.quarantine /Applications/AnySOP.app` in Terminal.
+- **Windows:** when SmartScreen says "Windows protected your PC", choose **More info → Run anyway**.
+
+## Using it
+
+1. **New** starts a manual. Give it a title and an optional description (left panel).
+2. Paste or drop screenshots to add steps, or use **Add step** for a text-only step.
+3. Select a step, annotate the screenshot, and write its instructions in Markdown.
+4. Drag steps to reorder them; use the indent/outdent buttons to nest.
+5. **Export** picks the format, template, layout, fonts, colors and logo. Save the combination as a preset to reuse it.
+
+Google Fonts are downloaded when you export (internet required) and embedded in the file, so the result works offline.
 
 ## Develop
 
@@ -11,9 +42,21 @@ npm install
 npm test          # unit tests
 npm run dev       # frontend only, in a browser (file dialogs need Tauri)
 npm run tauri dev # full app (needs Rust: https://tauri.app/start/prerequisites/)
+npm run tauri build
 ```
 
-First run of `npm run tauri build` needs icons: `npx tauri icon path/to/1024x1024.png`.
+The app icon source is in `assets/`; regenerate the platform icons with `npx tauri icon assets/icon-1024.png`.
+
+### Releasing
+
+Update the version in `package.json` and `src-tauri/tauri.conf.json` (they must match), commit, then:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub Actions builds the macOS and Windows installers and attaches them to a **draft** release for you to review and publish.
 
 ## License
 
