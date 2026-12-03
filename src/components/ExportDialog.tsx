@@ -204,7 +204,10 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
 
           {styled && (
             <>
-              <h5>Saved settings</h5>
+            <div className="cols">
+              <div className="col">
+              <details className="sec" open>
+                <summary>Saved settings</summary>
               <label>Preset
                 <select value={presetId} onChange={(e) => choosePreset(e.target.value)}>
                   <option value="">Custom (not saved)</option>
@@ -232,8 +235,9 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               {selected && dirty && !presetNote && <p className="hint">Changed since “{selected.name}” was saved.</p>}
               {presetNote && <p className={`hint${presetNote.ok ? "" : " err"}`}>{presetNote.text}</p>}
               <p className="hint">Presets keep the template, layout, fonts, colors, footer and logo. The accent always follows your app theme color.</p>
-
-              <h5>Layout</h5>
+              </details>
+              <details className="sec" open>
+                <summary>Layout</summary>
               <label>Template
                 <select value={o.template} onChange={(e) => set({ template: e.target.value as TemplateId })}>
                   {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -258,8 +262,23 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
                   </select>
                 </label>
               )}
-
-              <h5>Fonts</h5>
+              </details>
+              <details className="sec" open>
+                <summary>Branding</summary>
+              <label>Footer text <input value={o.footerText} placeholder="Company name, confidentiality notice…" onChange={(e) => set({ footerText: e.target.value })} /></label>
+              <label>Logo
+                <span className="inline logo-pick">
+                  {logoUrl && <img className="logo-preview" src={logoUrl} alt="Logo preview" />}
+                  <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                  {o.logo && <button onClick={() => set({ logo: null })}>Remove</button>}
+                </span>
+              </label>
+              {logoError && <p className="hint err">{logoError}</p>}
+              </details>
+              </div>
+              <div className="col">
+              <details className="sec" open>
+                <summary>Fonts</summary>
               {FONT_ROLES.map(({ id, label, hint }) => {
                 const c = o.fonts[id];
                 const name = customName(c);
@@ -299,8 +318,9 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               })}
               {fontNote && <p className={`hint${fontNote.ok ? "" : " err"}`}>{fontNote.text}</p>}
               <p className="hint">Add TrueType or OpenType files (.ttf, .otf); pick the Regular, Bold and Italic files of a family together. Fonts stay on this computer. {anyCustom ? "They are embedded in PDF and HTML exports, so check your font license allows that." : ""}{anyCustom && format === "pdf" ? " In PDFs, characters the font doesn’t contain print as “?”." : ""}</p>
-
-              <h5>Colors</h5>
+              </details>
+              <details className="sec" open>
+                <summary>Colors</summary>
               {[...COLOR_ROWS, ...(templateInfo(o.template).band ? [{ key: "title" as const, label: "Title", hint: "Document title on the header band" }] : [])].map(({ key, label, hint }) => (
                 <label key={key} title={hint}>{label}
                   <span className="inline">
@@ -310,17 +330,9 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
                 </label>
               ))}
               <p className="hint">Headline and Sub-headline also color the document title unless the template has a header band. Colors you haven’t changed follow your app theme color; Reset returns one to that.</p>
-
-              <h5>Branding</h5>
-              <label>Footer text <input value={o.footerText} placeholder="Company name, confidentiality notice…" onChange={(e) => set({ footerText: e.target.value })} /></label>
-              <label>Logo
-                <span className="inline logo-pick">
-                  {logoUrl && <img className="logo-preview" src={logoUrl} alt="Logo preview" />}
-                  <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
-                  {o.logo && <button onClick={() => set({ logo: null })}>Remove</button>}
-                </span>
-              </label>
-              {logoError && <p className="hint err">{logoError}</p>}
+              </details>
+              </div>
+            </div>
             </>
           )}
         </div>
