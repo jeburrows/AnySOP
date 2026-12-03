@@ -63,7 +63,7 @@ export const DEFAULT_EXPORT: ExportOptions = {
   pageSize: "letter",
   footerText: "",
   logo: null,
-  showStepNumbers: true,
+  showStepNumbers: false,
   colors: {},
 };
 
