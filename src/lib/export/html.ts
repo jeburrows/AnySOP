@@ -49,7 +49,7 @@ section.level-2 { margin-left: 24px; } section.level-3 { margin-left: 48px; } se
 .instructions code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
 .instructions pre { background: #111827; color: #f9fafb; padding: 12px 14px; border-radius: 8px; overflow: auto; }
 .instructions pre code { background: transparent; padding: 0; }
-.shot { margin: ${condensed ? 8 : 12}px 0; }
+.shot { margin: ${condensed ? 8 : 12}px 0;${o.imageAlign === "center" ? " text-align: center;" : ""} }
 .shot img { max-width: ${condensed ? "75%" : "100%"}; height: auto; border: 1px solid #d1d5db; border-radius: ${imageRadiusPx(o.imageRadius)}px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 footer.doc { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: .85rem; }
 @media print {

@@ -156,6 +156,32 @@ describe("layouts, colors, fonts", () => {
   });
 });
 
+describe("screenshot alignment", () => {
+  const one: Project = { ...project, steps: [mk({ id: "s1", title: "Shot", image: { mediaId: "m", width: 640, height: 360, alt: "" } })] };
+  const im = new Map([["s1", png(640, 360, [30, 120, 200])]]);
+  it("centers screenshots in HTML only when asked", () => {
+    expect(html2(one, im, { ...DEFAULT_EXPORT, imageAlign: "center" })).toContain("text-align: center;");
+    expect(html2(one, im, DEFAULT_EXPORT)).not.toMatch(/\.shot \{[^}]*text-align/);
+  });
+  it("moves the image right in the PDF when centered", async () => {
+    const small = new Map([["s1", png(200, 120, [30, 120, 200])]]); // narrower than the column
+    const { PDFArray, PDFDocument, PDFName, decodePDFRawStream } = await import("pdf-lib");
+    const imageX = async (align: "left" | "center") => {
+      const doc = await PDFDocument.load(await exportPdf(one, small, { ...DEFAULT_EXPORT, imageAlign: align, imageRadius: "none" }));
+      const node = doc.context.lookup(doc.getPage(0).node.get(PDFName.of("Contents")));
+      const streams = node instanceof PDFArray ? node.asArray().map((r) => doc.context.lookup(r)) : [node];
+      const text = streams.map((st) => new TextDecoder("latin1").decode(decodePDFRawStream(st as never).decode())).join("\n");
+      // pdf-lib draws an image as: translate to (x, y), then scale to (width, height), then Do
+      const m = /1 0 0 1 ([\d.]+) [\d.]+ cm\s+1 0 0 1 0 0 cm\s+([\d.]+) 0 0 [\d.]+ 0 0 cm\s+1 0 0 1 0 0 cm\s+\/\S+ Do/.exec(text);
+      return { x: Number(m![1]), w: Number(m![2]) };
+    };
+    const [l, c] = [await imageX("left"), await imageX("center")];
+    expect(l.x).toBe(54); // page margin
+    expect(c.x).toBeCloseTo(54 + (612 - 108 - c.w) / 2, 1);
+    expect(c.x).toBeGreaterThan(l.x);
+  });
+});
+
 describe("screenshot corners", () => {
   const one: Project = { ...project, steps: [mk({ id: "s1", title: "Shot", image: { mediaId: "m", width: 640, height: 360, alt: "" } })] };
   const im = new Map([["s1", png(640, 360, [30, 120, 200])]]);

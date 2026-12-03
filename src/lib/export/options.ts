@@ -16,6 +16,10 @@ export const IMAGE_RADII: { id: ImageRadius; name: string; px: number }[] = [
 ];
 export const imageRadiusPx = (id: ImageRadius) => IMAGE_RADII.find((r) => r.id === id)?.px ?? 0;
 
+/** Where screenshots sit within the text column. */
+export type ImageAlign = "left" | "center";
+export const IMAGE_ALIGNS: { id: ImageAlign; name: string }[] = [{ id: "left", name: "Left" }, { id: "center", name: "Centered" }];
+
 export interface ColorSet { title: string; headline: string; subHeadline: string; body: string }
 /** Colors the user has changed; anything missing follows the template and accent. */
 export type ColorOverrides = Partial<ColorSet>;
@@ -37,6 +41,7 @@ export interface ExportOptions {
   fonts: Record<FontRole, FontChoice>;
   layout: Layout;
   imageRadius: ImageRadius;
+  imageAlign: ImageAlign;
   pageSize: PageSize;
   footerText: string;
   logo: { png: Uint8Array; width: number; height: number } | null;
@@ -54,6 +59,7 @@ export const DEFAULT_EXPORT: ExportOptions = {
   },
   layout: "together",
   imageRadius: "small",
+  imageAlign: "left",
   pageSize: "letter",
   footerText: "",
   logo: null,

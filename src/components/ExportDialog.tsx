@@ -5,8 +5,8 @@ import { previewExport, runExport, type Format } from "../lib/export/run";
 import { analyzeFontFiles, fontKey, styleLabel, type LoadedFont } from "../lib/export/fonts";
 import { listFonts, removeFont, saveFont } from "../lib/fontLibrary";
 import {
-  FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES, customName, resolveColors, templateInfo,
-  type ColorSet, type ExportOptions, type FontChoice, type FontRole, type ImageRadius, type Layout, type TemplateId,
+  FONT_ROLES, IMAGE_ALIGNS, IMAGE_RADII, LAYOUTS, TEMPLATES, customName, resolveColors, templateInfo,
+  type ColorSet, type ExportOptions, type FontChoice, type FontRole, type ImageAlign, type ImageRadius, type Layout, type TemplateId,
 } from "../lib/export/options";
 import {
   cleanName, fromSettings, loadLast, loadPresets, nameTaken, saveLast, savePresets, toSettings, type Preset,
@@ -251,6 +251,9 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               <p className="hint">{layoutHint}{format === "html" ? " (HTML applies page breaks when printed.)" : ""}</p>
               <label>Screenshot corners
                 <Dropdown value={o.imageRadius} onChange={(v) => set({ imageRadius: v as ImageRadius })} options={IMAGE_RADII.map((r) => ({ value: r.id, label: r.name }))} />
+              </label>
+              <label>Screenshot alignment
+                <Dropdown value={o.imageAlign} onChange={(v) => set({ imageAlign: v as ImageAlign })} options={IMAGE_ALIGNS.map((a) => ({ value: a.id, label: a.name }))} />
               </label>
               {format === "pdf" && (
                 <label>Page size

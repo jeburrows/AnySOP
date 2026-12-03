@@ -288,12 +288,13 @@ export async function exportPdf(
         const scale = Math.min(w / embedded.width, maxImgH / embedded.height, 1);
         const iw = embedded.width * scale, ih = embedded.height * scale;
         ensure(ih + M.imgGap);
+        const ix = o.imageAlign === "center" ? x0 + (w - iw) / 2 : x0;
         const r = Math.min(imageRadiusPx(o.imageRadius), iw / 2, ih / 2);
         if (r > 0) {
-          drawRoundedImage(embedded, x0, y - ih, iw, ih, r);
+          drawRoundedImage(embedded, ix, y - ih, iw, ih, r);
         } else {
-          rect({ x: x0 - 0.5, y: y - ih - 0.5, width: iw + 1, height: ih + 1, borderColor: rgb(0.8, 0.82, 0.85), borderWidth: 0.75 });
-          if (!dry) page.drawImage(embedded, { x: x0, y: y - ih, width: iw, height: ih });
+          rect({ x: ix - 0.5, y: y - ih - 0.5, width: iw + 1, height: ih + 1, borderColor: rgb(0.8, 0.82, 0.85), borderWidth: 0.75 });
+          if (!dry) page.drawImage(embedded, { x: ix, y: y - ih, width: iw, height: ih });
         }
         y -= ih + M.imgGap;
       };
