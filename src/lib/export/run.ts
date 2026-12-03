@@ -22,6 +22,18 @@ async function stepImages(project: Project, media: MediaMap): Promise<Map<string
   return out;
 }
 
+/** Build the export in memory (nothing is written) so it can be previewed. */
+export async function previewExport(
+  format: Format, project: Project, media: MediaMap, o: ExportOptions,
+): Promise<{ kind: "pdf"; bytes: Uint8Array } | { kind: "html" | "markdown"; text: string }> {
+  const images = await stepImages(project, media);
+  if (format === "markdown") return { kind: "markdown", text: exportMarkdown(project, { stepNumbers: o.showStepNumbers }) };
+  const google = new Map<string, LoadedFont>();
+  for (const name of googleFontNames(o)) google.set(name, await loadGoogleFont(name));
+  if (format === "html") return { kind: "html", text: exportHtml(project, images, o, google) };
+  return { kind: "pdf", bytes: await exportPdf(project, images, o, google) };
+}
+
 /** Build the export and ask where to save it. Returns the saved path, or null if the user cancelled. */
 export async function runExport(format: Format, project: Project, media: MediaMap, o: ExportOptions): Promise<string | null> {
   const base = slugify(project.title);

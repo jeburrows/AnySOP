@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { continueList, formatEdit, type Edit, type Format } from "../lib/mdFormat";
+import { continueList, formatEdit, indentEdit, wantsIndent, type Edit, type Format } from "../lib/mdFormat";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = isMac ? "⌘" : "Ctrl+";
@@ -14,6 +14,8 @@ const BUTTONS: { id: Format; label: string; key?: string; icon: ReactNode }[] = 
   { id: "link", label: "Link", key: "K", icon: ico(<><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></>) },
   { id: "ul", label: "Bulleted list", icon: ico(<><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r=".6" fill="currentColor" /><circle cx="4.5" cy="12" r=".6" fill="currentColor" /><circle cx="4.5" cy="18" r=".6" fill="currentColor" /></>) },
   { id: "ol", label: "Numbered list", icon: ico(<><path d="M10 6h10M10 12h10M10 18h10" /><path d="M4 5l1.5-1v4M3.5 14.5c.5-1 2.5-1 2.5.3 0 1-2.5 2-2.5 3h2.7" strokeWidth="1.4" /></>) },
+  { id: "outdent", label: "Outdent (Shift+Tab)", icon: ico(<><path d="M3 6h18M11 12h10M3 18h18" /><path d="M7 9l-3 3 3 3" /></>) },
+  { id: "indent", label: "Indent under the list item above (Tab)", icon: ico(<><path d="M3 6h18M11 12h10M3 18h18" /><path d="M4 9l3 3-3 3" /></>) },
 ];
 
 const TOOLBAR_KEY = "anysop.md-toolbar";
@@ -56,6 +58,14 @@ export default function MarkdownEditor({ value, onChange }: { value: string; onC
     if (mod && !e.altKey && !e.shiftKey) {
       const f = ({ b: "bold", i: "italic", k: "link" } as Record<string, Format>)[e.key.toLowerCase()];
       if (f) { e.preventDefault(); format(f); return; }
+    }
+    // Tab nests list items / selected lines; elsewhere it still moves focus so keyboard users are not trapped
+    if (e.key === "Tab" && !mod && !e.altKey && !e.nativeEvent.isComposing) {
+      const dir = e.shiftKey ? -1 : 1;
+      if (dir === 1 ? wantsIndent(ta.value, ta.selectionStart, ta.selectionEnd) : true) {
+        const edit = indentEdit(ta.value, ta.selectionStart, ta.selectionEnd, dir);
+        if (edit) { e.preventDefault(); runEdit(ta, edit); return; }
+      }
     }
     if (e.key === "Enter" && !mod && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing && ta.selectionStart === ta.selectionEnd) {
       const edit = continueList(ta.value, ta.selectionStart);

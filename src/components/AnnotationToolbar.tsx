@@ -39,6 +39,7 @@ interface Props {
 export default function AnnotationToolbar(p: Props) {
   const [colorOpen, setColorOpen] = useState(false);
   const colorRef = useRef<HTMLDivElement>(null);
+  const [popPos, setPopPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   useEffect(() => {
     if (!colorOpen) return;
     const close = (e: MouseEvent) => { if (!colorRef.current?.contains(e.target as Node)) setColorOpen(false); };
@@ -49,14 +50,16 @@ export default function AnnotationToolbar(p: Props) {
   const sel = p.selected;
   const hasColor = !sel || sel.kind !== "blur";
   const color = sel && "color" in sel ? sel.color : p.style.color;
-  const scale = sizeScale(sel ? sel.kind : null);
-  const current = sel && scale ? (sel as unknown as Record<string, number>)[scale.key] : p.style.width;
-  const activeDot = scale ? nearestIndex(scale.values, current) : -1;
-  const setColor = (c: string) => (sel && "color" in sel ? p.patch({ color: c }) : p.setStyle({ ...p.style, color: c }));
+  const scale = sizeScale(sel ? sel.kind : p.tool === "select" ? null : (p.tool as Annotation["kind"]));
+  const activeDot = !scale ? -1 : sel ? nearestIndex(scale.values, (sel as unknown as Record<string, number>)[scale.key]) : p.style.level;
+  const setColor = (c: string) => {
+    p.setStyle({ ...p.style, color: c });
+    if (sel && "color" in sel) p.patch({ color: c });
+  };
   const setSize = (i: number) => {
     if (!scale) return;
+    p.setStyle({ ...p.style, level: i }); // remembered across tools
     if (sel) p.patch({ [scale.key]: scale.values[i] });
-    else p.setStyle({ ...p.style, width: scale.values[i] });
   };
 
   // contextual options, shown only when they apply
@@ -75,6 +78,8 @@ export default function AnnotationToolbar(p: Props) {
     <label key="op">Opacity <input type="range" min={0.1} max={1} step={0.05} value={sel.opacity} onChange={(e) => p.patch({ opacity: +e.target.value })} /></label>);
   if (sel?.kind === "blur") strip.push(
     <label key="blur">Strength <input type="range" min={2} max={30} value={sel.radius} onChange={(e) => p.patch({ radius: +e.target.value })} /></label>);
+  if (sel?.kind === "text") strip.push(
+    <label key="shadow" className="chk"><input type="checkbox" checked={!!sel.shadow} onChange={(e) => p.patch({ shadow: e.target.checked })} /> Shadow</label>);
   if (sel?.kind === "text") strip.push(
     <label key="text" className="grow">Text <input autoFocus value={sel.text} placeholder="Label text" onChange={(e) => p.patch({ text: e.target.value })} /></label>);
   if (sel) {
@@ -105,11 +110,15 @@ export default function AnnotationToolbar(p: Props) {
             ))}
             <span className="tb-sep" />
             <div className="tb-color" ref={colorRef}>
-              <button className="tb-btn" disabled={!hasColor} title="Color" onClick={() => setColorOpen((o) => !o)}>
+              <button className="tb-btn" disabled={!hasColor} title="Color" onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect(); // fixed position: the toolbar scrolls/clips its own overflow
+                setPopPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 166)) });
+                setColorOpen((o) => !o);
+              }}>
                 <span className="swatch" style={{ background: hasColor ? color : "transparent" }} />
               </button>
               {colorOpen && (
-                <div className="tb-pop">
+                <div className="tb-pop" style={{ top: popPos.top, left: popPos.left }}>
                   <div className="presets">
                     {PRESET_COLORS.map((c) => (
                       <button key={c} className={`preset${c.toLowerCase() === color.toLowerCase() ? " on" : ""}`} style={{ background: c }} aria-label={c} onClick={() => { setColor(c); setColorOpen(false); }} />
@@ -120,9 +129,9 @@ export default function AnnotationToolbar(p: Props) {
               )}
             </div>
             <div className={`tb-sizes${scale ? "" : " off"}`} title="Size">
-              {[0, 1, 2, 3, 4].map((i) => (
+              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
                 <button key={i} disabled={!scale} className={`dot${activeDot === i ? " on" : ""}`} aria-label={`Size ${i + 1}`} onClick={() => setSize(i)}>
-                  <span style={{ width: 4 + i * 3, height: 4 + i * 3 }} />
+                  <span style={{ width: 3 + i * 2.5, height: 3 + i * 2.5 }} />
                 </button>
               ))}
             </div>

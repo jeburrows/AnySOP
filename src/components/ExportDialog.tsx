@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toPng } from "../lib/files";
-import { runExport, type Format } from "../lib/export/run";
+import { previewExport, runExport, type Format } from "../lib/export/run";
 import { loadGoogleFont, POPULAR_FONTS } from "../lib/export/googleFonts";
 import {
   FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES, isValidFontName, resolveColors, templateInfo,
@@ -48,6 +48,8 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
   const [newName, setNewName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [presetNote, setPresetNote] = useState<Note | null>(null);
+  const [preview, setPreview] = useState<{ url?: string; html?: string; text?: string } | null>(null);
+  useEffect(() => () => { if (preview?.url) URL.revokeObjectURL(preview.url); }, [preview]);
 
   const set = (p: Partial<ExportOptions>) => setO((cur) => ({ ...cur, ...p }));
   const logoUrl = useObjectUrl(o.logo?.png);
@@ -121,6 +123,22 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
       setFontChecks((c) => ({ ...c, [role]: { ok: true, text: `Found “${f.name}” (${f.faces.length} style${f.faces.length === 1 ? "" : "s"}).` } }));
     } catch (e) {
       setFontChecks((c) => ({ ...c, [role]: { ok: false, text: e instanceof Error ? e.message : String(e) } }));
+    }
+  };
+
+  const showPreview = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { project, media } = useStore.getState();
+      const r = await previewExport(format, project, media, { ...o, accent });
+      if (r.kind === "pdf") setPreview({ url: URL.createObjectURL(new Blob([r.bytes as BlobPart], { type: "application/pdf" })) });
+      else if (r.kind === "html") setPreview({ html: r.text });
+      else setPreview({ text: r.text });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -246,7 +264,7 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               {anyGoogle && <p className="hint">Google Fonts are downloaded when you export (internet required) and embedded in the file, so the result works offline.{format === "pdf" ? " In PDFs, Latin characters only; other scripts print as “?”." : ""}</p>}
 
               <h5>Colors</h5>
-              {[...COLOR_ROWS, ...(templateInfo(o.template).band ? [{ key: "title" as const, label: "Title", hint: "Manual title on the header band" }] : [])].map(({ key, label, hint }) => (
+              {[...COLOR_ROWS, ...(templateInfo(o.template).band ? [{ key: "title" as const, label: "Title", hint: "Document title on the header band" }] : [])].map(({ key, label, hint }) => (
                 <label key={key} title={hint}>{label}
                   <span className="inline">
                     {o.colors[key] && <button className="link" onClick={() => resetColor(key)}>Reset</button>}
@@ -254,7 +272,7 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
                   </span>
                 </label>
               ))}
-              <p className="hint">Headline and Sub-headline also color the manual title unless the template has a header band. Colors you haven’t changed follow your app theme color; Reset returns one to that.</p>
+              <p className="hint">Headline and Sub-headline also color the document title unless the template has a header band. Colors you haven’t changed follow your app theme color; Reset returns one to that.</p>
 
               <h5>Branding</h5>
               <label>Footer text <input value={o.footerText} placeholder="Company name, confidentiality notice…" onChange={(e) => set({ footerText: e.target.value })} /></label>
@@ -270,8 +288,21 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
           )}
         </div>
         {msg && <p className={msg.ok ? "ok" : "err"}>{msg.text}</p>}
+        {preview && (
+          <div className="preview-modal" role="dialog" aria-label="Export preview">
+            <div className="modal-bar">
+              <strong>Preview</strong>
+              <span className="dim">Nothing has been saved. Close to adjust the settings.</span>
+              <button onClick={() => setPreview(null)}>Close preview</button>
+            </div>
+            {preview.url && <iframe title="PDF preview" src={preview.url} />}
+            {preview.html !== undefined && <iframe title="HTML preview" sandbox="" srcDoc={preview.html} />}
+            {preview.text !== undefined && <pre>{preview.text}</pre>}
+          </div>
+        )}
         <div className="actions">
           <button onClick={onClose}>Close</button>
+          <button disabled={busy || (styled && googleBad)} onClick={() => void showPreview()}>Preview</button>
           <button className="primary" disabled={busy || (styled && googleBad)} onClick={() => void go()}>{busy ? "Exporting…" : "Export…"}</button>
         </div>
       </div>

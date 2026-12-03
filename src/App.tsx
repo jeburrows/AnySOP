@@ -94,8 +94,7 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <strong className="brand">AnySOP</strong>
-        <button className="hbtn" onClick={() => void okToLeave().then((ok) => { if (ok) load(newProject(), {}, null); })} title="New manual">{Icons.newDoc}<span>New</span></button>
+        <button className="hbtn" onClick={() => void okToLeave().then((ok) => { if (ok) load(newProject(), {}, null); })} title="New document">{Icons.newDoc}<span>New</span></button>
         <button className="hbtn" onClick={() => void openProject(okToLeave)} title="Open (⌘/Ctrl+O)">{Icons.open}<span>Open</span></button>
         <button className={`hbtn${!dirty && filePath ? " quiet" : ""}`} onClick={() => void saveProject()} title="Save (⌘/Ctrl+S)">
           {Icons.save}<span>Save</span>{dirty && <i className="dirty" title="Unsaved changes" />}
@@ -107,8 +106,8 @@ export default function App() {
       </header>
       <aside>
         <section className="side-section">
-          <h4 className="side-head">Manual</h4>
-          <input className="doc-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Manual title" />
+          <h4 className="side-head">Title</h4>
+          <input className="doc-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Document title" />
           <textarea className="doc-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (optional, Markdown supported)" />
         </section>
         <section className="side-section grow">

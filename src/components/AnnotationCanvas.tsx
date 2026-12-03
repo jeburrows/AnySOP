@@ -11,6 +11,12 @@ import AnnotationToolbar, { TOOL_KEYS } from "./AnnotationToolbar";
 // Undo stacks live per step so they survive switching between steps.
 const histories = new Map<string, History<Annotation[]>>();
 
+/** What a step looked like before each crop, so a crop can be undone. */
+interface CropState { png: Uint8Array; width: number; height: number; annotations: Annotation[]; history: History<Annotation[]> }
+const cropStacks = new Map<string, CropState[]>();
+/** Forget a step's crop history (its screenshot was replaced or removed). */
+export const clearCropUndo = (stepId: string) => { cropStacks.delete(stepId); };
+
 type Drag =
   | { type: "draw"; id: string; ax: number; ay: number }
   | { type: "move"; id: string; lastX: number; lastY: number }
@@ -63,6 +69,7 @@ export default function AnnotationCanvas({ imageUrl, width, height, annotations,
     const r = cropRect();
     if (!r) return;
     const out = await cropPng(imageBytes, r);
+    cropStacks.set(stepId, [...(cropStacks.get(stepId) ?? []), { png: imageBytes, width, height, annotations, history: hist() }]);
     histories.delete(stepId);
     onCrop(out.png, out.width, out.height, cropAnnotations(annotations, r));
   };
@@ -90,9 +97,20 @@ export default function AnnotationCanvas({ imageUrl, width, height, annotations,
     bump((n) => n + 1);
     onChange(next);
   };
+  const cropDepth = () => cropStacks.get(stepId)?.length ?? 0;
+  const undoCrop = () => {
+    const stack = cropStacks.get(stepId);
+    const prev = stack?.[stack.length - 1];
+    if (!stack || !prev) return;
+    cropStacks.set(stepId, stack.slice(0, -1));
+    histories.set(stepId, prev.history);
+    lastPatch.current = { id: "", at: 0 };
+    onCrop(prev.png, prev.width, prev.height, prev.annotations);
+  };
   const doUndo = () => {
     const r = undo(hist(), annotations);
-    if (!r) return;
+    if (!r) return undoCrop(); // nothing left to undo on the annotations: step back through crops
+
     histories.set(stepId, r.history);
     lastPatch.current = { id: "", at: 0 };
     setSelectedId(null);
@@ -267,7 +285,7 @@ export default function AnnotationCanvas({ imageUrl, width, height, annotations,
         startCrop={() => { setCropping(true); setSelectedId(null); }}
         applyCrop={() => void applyCrop()}
         cancelCrop={() => { setCropping(false); setCrop(null); }}
-        canUndo={hist().past.length > 0}
+        canUndo={hist().past.length > 0 || cropDepth() > 0}
         canRedo={hist().future.length > 0}
         undo={doUndo}
         redo={doRedo}

@@ -64,3 +64,20 @@ describe("Enter in a list", () => {
     expect(continueList("plain", 5)).toBeNull();
   });
 });
+
+import { indentEdit, wantsIndent } from "../src/lib/mdFormat";
+describe("indent", () => {
+  it("nests and un-nests list lines", () => {
+    const t = "- one\n- two";
+    const e = indentEdit(t, 8, 8, 1)!;
+    expect(applyEdit(t, e)).toBe("- one\n    - two");
+    const back = indentEdit(applyEdit(t, e), 10, 10, -1)!;
+    expect(applyEdit(applyEdit(t, e), back)).toBe(t);
+    expect(indentEdit(t, 0, 0, -1)).toBeNull();
+  });
+  it("only grabs Tab on list lines or multi-line selections", () => {
+    expect(wantsIndent("plain text", 3, 3)).toBe(false);
+    expect(wantsIndent("- item", 3, 3)).toBe(true);
+    expect(wantsIndent("a\nb", 0, 3)).toBe(true);
+  });
+});

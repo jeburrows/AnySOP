@@ -41,6 +41,7 @@ export interface TextAnn extends Common {
   x: number; y: number;
   text: string;
   size: number;
+  shadow?: boolean;
 }
 export interface SequenceAnn extends Common {
   kind: "sequence";
@@ -55,28 +56,30 @@ export type Tool = "select" | Annotation["kind"];
 export const isRectLike = (a: Annotation): a is RectLike =>
   a.kind === "rect" || a.kind === "oval" || a.kind === "highlight" || a.kind === "blur";
 
+/** `level` is the size-dot index (0 = smallest); it is shared by all tools so the size sticks when you switch tools. */
 export interface Style {
   color: string;
-  width: number;
+  level: number;
 }
-export const DEFAULT_STYLE: Style = { color: "#e11d48", width: 5 };
+export const DEFAULT_STYLE: Style = { color: "#e11d48", level: 2 };
 
 export function makeAnnotation(kind: Exclude<Tool, "select">, id: string, x: number, y: number, s: Style): Annotation {
+  const pickSize = (k: Annotation["kind"]) => { const v = sizeScale(k)!.values; return v[Math.max(0, Math.min(v.length - 1, s.level))]; };
   switch (kind) {
     case "line":
-      return { id, kind, x1: x, y1: y, x2: x, y2: y, width: s.width, arrow: "end", color: s.color };
+      return { id, kind, x1: x, y1: y, x2: x, y2: y, width: pickSize("line"), arrow: "end", color: s.color };
     case "rect":
-      return { id, kind, x, y, w: 0, h: 0, width: s.width, radius: 0, fillOpacity: 0, color: s.color };
+      return { id, kind, x, y, w: 0, h: 0, width: pickSize("rect"), radius: 0, fillOpacity: 0, color: s.color };
     case "oval":
-      return { id, kind, x, y, w: 0, h: 0, width: s.width, fillOpacity: 0, color: s.color };
+      return { id, kind, x, y, w: 0, h: 0, width: pickSize("oval"), fillOpacity: 0, color: s.color };
     case "highlight":
       return { id, kind, x, y, w: 0, h: 0, opacity: 0.4, color: "#facc15" };
     case "blur":
       return { id, kind, x, y, w: 0, h: 0, radius: 8 };
     case "text":
-      return { id, kind, x, y, text: "Text", size: Math.max(16, s.width * 4), color: s.color };
+      return { id, kind, x, y, text: "Text", size: pickSize("text"), color: s.color };
     case "sequence":
-      return { id, kind, x, y, size: Math.max(28, s.width * 6), color: s.color };
+      return { id, kind, x, y, size: pickSize("sequence"), color: s.color };
   }
 }
 
@@ -157,12 +160,28 @@ export function sequenceNumbers(anns: Annotation[]): Map<string, number> {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
+/** Arrowhead length for a stroke width, limited so short lines still look right. */
+function headSize(width: number, len: number): number {
+  return Math.min(Math.max(14, width * 4), len * 0.9);
+}
+
+/** Triangle whose tip sits exactly on (x2, y2); the shaft stops inside it (see arrowShaft). */
 function arrowHead(x1: number, y1: number, x2: number, y2: number, width: number, color: string): string {
-  const size = Math.max(12, width * 4);
-  const ang = Math.atan2(y2 - y1, x2 - x1);
-  const p = (a: number, d: number) => `${num(x2 + Math.cos(a) * d)},${num(y2 + Math.sin(a) * d)}`;
-  const back = ang + Math.PI;
-  return `<polygon points="${num(x2)},${num(y2)} ${p(back + 0.45, size)} ${p(back - 0.45, size)}" fill="${esc(color)}"/>`;
+  const size = headSize(width, Math.hypot(x2 - x1, y2 - y1));
+  const back = Math.atan2(y1 - y2, x1 - x2);
+  const p = (a: number) => `${num(x2 + Math.cos(a) * size)},${num(y2 + Math.sin(a) * size)}`;
+  return `<polygon points="${num(x2)},${num(y2)} ${p(back + 0.42)} ${p(back - 0.42)}" fill="${esc(color)}" stroke="${esc(color)}" stroke-width="1" stroke-linejoin="round"/>`;
+}
+
+/** Line endpoints pulled back under any arrowheads so the stroke never pokes past the tip. */
+function arrowShaft(a: LineAnn): [number, number, number, number] {
+  const len = Math.hypot(a.x2 - a.x1, a.y2 - a.y1);
+  if (len === 0) return [a.x1, a.y1, a.x2, a.y2];
+  const ux = (a.x2 - a.x1) / len, uy = (a.y2 - a.y1) / len;
+  const pull = headSize(a.width, len) * 0.75;
+  const s = a.arrow === "start" || a.arrow === "both" ? pull : 0;
+  const e = a.arrow === "end" || a.arrow === "both" ? pull : 0;
+  return [a.x1 + ux * s, a.y1 + uy * s, a.x2 - ux * e, a.y2 - uy * e];
 }
 
 /**
@@ -177,8 +196,9 @@ export function annotationsToSvg(anns: Annotation[], imageHref: string, imgW: nu
     switch (a.kind) {
       case "line": {
         // shorten the shaft under arrowheads so the stroke doesn't poke through the tip
+        const [sx1, sy1, sx2, sy2] = arrowShaft(a);
         out.push(
-          `<line x1="${num(a.x1)}" y1="${num(a.y1)}" x2="${num(a.x2)}" y2="${num(a.y2)}" stroke="${esc(a.color)}" stroke-width="${num(a.width)}" stroke-linecap="round"/>`,
+          `<line x1="${num(sx1)}" y1="${num(sy1)}" x2="${num(sx2)}" y2="${num(sy2)}" stroke="${esc(a.color)}" stroke-width="${num(a.width)}" stroke-linecap="round"/>`,
         );
         if (a.arrow === "end" || a.arrow === "both") out.push(arrowHead(a.x1, a.y1, a.x2, a.y2, a.width, a.color));
         if (a.arrow === "start" || a.arrow === "both") out.push(arrowHead(a.x2, a.y2, a.x1, a.y1, a.width, a.color));
@@ -224,8 +244,20 @@ export function annotationsToSvg(anns: Annotation[], imageHref: string, imgW: nu
         const tspans = lines
           .map((l, i) => `<tspan x="${num(a.x)}" dy="${i === 0 ? 0 : num(a.size * 1.25)}">${esc(l) || " "}</tspan>`)
           .join("");
+        let filter = "";
+        if (a.shadow) {
+          const fid = `shadow-${a.id}`;
+          const d = Math.max(1.5, a.size * 0.06);
+          defs.push(
+            `<filter id="${fid}" x="-10%" y="-10%" width="125%" height="135%">` +
+              `<feGaussianBlur in="SourceAlpha" stdDeviation="${num(d)}"/><feOffset dx="${num(d)}" dy="${num(d)}"/>` +
+              `<feComponentTransfer><feFuncA type="linear" slope="0.7"/></feComponentTransfer>` +
+              `<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`,
+          );
+          filter = ` filter="url(#${fid})"`;
+        }
         out.push(
-          `<text x="${num(a.x)}" y="${num(a.y + a.size)}" font-family="Helvetica, Arial, sans-serif" font-size="${num(a.size)}" font-weight="600" fill="${esc(a.color)}">${tspans}</text>`,
+          `<text x="${num(a.x)}" y="${num(a.y + a.size)}" font-family="Helvetica, Arial, sans-serif" font-size="${num(a.size)}" font-weight="600" fill="${esc(a.color)}"${filter}>${tspans}</text>`,
         );
         break;
       }
@@ -258,12 +290,12 @@ export const PRESET_COLORS = ["#e11d48", "#f97316", "#facc15", "#22c55e", "#2563
 
 export interface SizeScale { key: "width" | "size"; values: number[] }
 
-/** Which property the size dots control for an annotation kind (null = not applicable). */
+/** Which property the size dots control for an annotation kind (null = not applicable). All scales have the same number of steps. */
 export function sizeScale(kind: Annotation["kind"] | null): SizeScale | null {
   switch (kind) {
-    case null: case "line": case "rect": case "oval": return { key: "width", values: [2, 4, 6, 10, 14] };
-    case "text": return { key: "size", values: [16, 22, 30, 42, 58] };
-    case "sequence": return { key: "size", values: [24, 32, 40, 52, 66] };
+    case null: case "line": case "rect": case "oval": return { key: "width", values: [1, 2, 4, 6, 10, 14, 20] };
+    case "text": return { key: "size", values: [12, 16, 22, 30, 42, 58, 80] };
+    case "sequence": return { key: "size", values: [18, 24, 32, 40, 52, 66, 84] };
     default: return null;
   }
 }

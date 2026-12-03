@@ -24,7 +24,7 @@ export interface FontChoice { family: FontFamily | "google"; google: string }
 /** headline = title + Heading 1 (top-level steps); subHeadline = Heading 2/3 (sub-steps); body = everything else. */
 export type FontRole = "headline" | "subHeadline" | "body";
 export const FONT_ROLES: { id: FontRole; label: string; hint: string }[] = [
-  { id: "headline", label: "Headline", hint: "Manual title and top-level step headings" },
+  { id: "headline", label: "Headline", hint: "Document title and top-level step headings" },
   { id: "subHeadline", label: "Sub-headline", hint: "Headings of sub-steps (levels 2 and deeper)" },
   { id: "body", label: "Body", hint: "Instructions, description, footer and page numbers" },
 ];

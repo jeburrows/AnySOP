@@ -158,7 +158,8 @@ export async function exportPdf(
   const M = METRICS[o.layout];
 
   let page: PDFPage = doc.addPage([pw, ph]);
-  let y = top;
+  // the first page has no running header, so its title can start higher (band templates run to the page edge)
+  let y = tpl.band ? ph - 18 : ph - 46;
   /** While true, layout runs without drawing or adding pages, only to measure how much height something needs. */
   let dry = false;
   const newPage = () => { if (dry) return; page = doc.addPage([pw, ph]); y = top; };

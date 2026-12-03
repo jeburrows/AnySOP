@@ -1,6 +1,6 @@
 /** Pure text edits behind the Markdown toolbar. An Edit replaces text[from,to) and then selects [selStart,selEnd) of the new text. */
 export interface Edit { from: number; to: number; insert: string; selStart: number; selEnd: number }
-export type Format = "bold" | "italic" | "code" | "link" | "ul" | "ol";
+export type Format = "bold" | "italic" | "code" | "link" | "ul" | "ol" | "indent" | "outdent";
 
 export const applyEdit = (text: string, e: Edit) => text.slice(0, e.from) + e.insert + text.slice(e.to);
 
@@ -62,6 +62,42 @@ function list(text: string, start: number, end: number, kind: "ul" | "ol"): Edit
   return { from: ls, to: le, insert, selStart: collapsed ? ls + insert.length : ls, selEnd: ls + insert.length };
 }
 
+const INDENT = "    "; // four spaces nest under both "- " and "1. " items
+
+/** True when the caret is on a list item line or the selection covers several lines. */
+export function wantsIndent(text: string, start: number, end: number): boolean {
+  if (text.slice(start, end).includes("\n")) return true;
+  const ls = text.lastIndexOf("\n", start - 1) + 1;
+  return /^\s*([-*+]|\d+\.) /.test(text.slice(ls, text.indexOf("\n", start) === -1 ? text.length : text.indexOf("\n", start)));
+}
+
+/** Nest (dir 1) or un-nest (dir -1) every selected line. Returns null when there is nothing to un-nest. */
+export function indentEdit(text: string, start: number, end: number, dir: 1 | -1): Edit | null {
+  const lastIdx = end > start && text[end - 1] === "\n" ? end - 1 : end;
+  const ls = text.lastIndexOf("\n", start - 1) + 1;
+  let le = text.indexOf("\n", lastIdx);
+  if (le === -1) le = text.length;
+  const lines = text.slice(ls, le).split("\n");
+  const deltas: number[] = [];
+  const out = lines.map((l) => {
+    if (dir === 1) {
+      if (!l.trim()) { deltas.push(0); return l; }
+      deltas.push(INDENT.length);
+      return INDENT + l;
+    }
+    const m = /^( {1,4}|\t)/.exec(l);
+    deltas.push(m ? -m[0].length : 0);
+    return m ? l.slice(m[0].length) : l;
+  });
+  if (dir === -1 && deltas.every((d) => d === 0)) return null;
+  const insert = out.join("\n");
+  if (lines.length === 1) {
+    const caret = Math.max(ls, start + deltas[0]);
+    return { from: ls, to: le, insert, selStart: caret, selEnd: Math.max(caret, end + deltas[0]) };
+  }
+  return { from: ls, to: le, insert, selStart: ls, selEnd: ls + insert.length };
+}
+
 export function formatEdit(format: Format, text: string, start: number, end: number): Edit {
   switch (format) {
     case "bold": return wrap(text, start, end, "**", "bold text");
@@ -77,6 +113,8 @@ export function formatEdit(format: Format, text: string, start: number, end: num
     case "link": return link(text, start, end);
     case "ul": return list(text, start, end, "ul");
     case "ol": return list(text, start, end, "ol");
+    case "indent": return indentEdit(text, start, end, 1)!;
+    case "outdent": return indentEdit(text, start, end, -1) ?? { from: start, to: end, insert: text.slice(start, end), selStart: start, selEnd: end };
   }
 }
 

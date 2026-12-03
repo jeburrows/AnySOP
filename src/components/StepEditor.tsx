@@ -3,9 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { toPng } from "../lib/files";
 import { useStore } from "../lib/store";
 import { numberSteps } from "../lib/steps";
-import AnnotationCanvas from "./AnnotationCanvas";
+import AnnotationCanvas, { clearCropUndo } from "./AnnotationCanvas";
 import MarkdownEditor from "./MarkdownEditor";
 import { Icons } from "./icons";
+
+type View = "write" | "both" | "preview";
+const VIEW_KEY = "anysop.instructions-view";
+const loadView = (): View => { try { const v = localStorage.getItem(VIEW_KEY); return v === "write" || v === "preview" ? v : "both"; } catch { return "both"; } };
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -30,12 +34,15 @@ export default function StepEditor() {
     return i < 0 ? "" : numberSteps(s.project.steps)[i];
   });
   const imgUrl = useImageUrl(media);
+  const [view, setViewState] = useState<View>(loadView);
+  const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
   const html = useMemo(() => md.render(step?.instructions ?? ""), [step?.instructions]);
 
   if (!step) return <div className="empty">Add a step to get started.</div>;
 
   const loadImage = async (blob: Blob) => {
     const { png, width, height } = await toPng(blob);
+    clearCropUndo(step.id);
     setImage(step.id, png, width, height);
   };
   const onDrop = (e: React.DragEvent) => {
@@ -64,21 +71,26 @@ export default function StepEditor() {
       <section className="card">
         <div className="card-head">
           <h4>Instructions</h4>
+          <div className="seg" role="group" aria-label="How the instructions are shown while editing">
+            <button className={view === "write" ? "on" : ""} onClick={() => setView("write")}>Markdown</button>
+            <button className={view === "both" ? "on" : ""} onClick={() => setView("both")}>Side by side</button>
+            <button className={view === "preview" ? "on" : ""} onClick={() => setView("preview")}>Preview</button>
+          </div>
           <div className="seg" role="group" aria-label="Position of the instructions in the exported manual">
             <button className={pos === "above" ? "on" : ""} onClick={() => updateStep(step.id, { instructionsPosition: "above" })}>Text above screenshot</button>
             <button className={pos === "below" ? "on" : ""} onClick={() => updateStep(step.id, { instructionsPosition: "below" })}>Text below screenshot</button>
           </div>
         </div>
-        <div className="split">
-          <MarkdownEditor value={step.instructions} onChange={(v) => updateStep(step.id, { instructions: v })} />
-          <div className="pane">
+        <div className={`split${view === "both" ? "" : " one"}`}>
+          {view !== "preview" && <MarkdownEditor value={step.instructions} onChange={(v) => updateStep(step.id, { instructions: v })} />}
+          {view !== "write" && <div className="pane">
             <div className="pane-head"><span className="pane-label">Preview</span></div>
             {step.instructions.trim() ? (
               <div className="preview" dangerouslySetInnerHTML={{ __html: html }} />
             ) : (
               <div className="preview dim">Formatted text appears here.</div>
             )}
-          </div>
+          </div>}
         </div>
       </section>
 
@@ -98,7 +110,7 @@ export default function StepEditor() {
                 Replace…
                 <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void loadImage(f); }} />
               </label>
-              <button className="mini-btn danger" title="Remove the screenshot from this step (the step itself is kept)" onClick={() => removeImage(step.id)}>Remove</button>
+              <button className="mini-btn danger" title="Remove the screenshot from this step (the step itself is kept)" onClick={() => { clearCropUndo(step.id); removeImage(step.id); }}>Remove</button>
             </div>
           )}
         </div>

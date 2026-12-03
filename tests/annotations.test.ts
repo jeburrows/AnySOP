@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   annotationsToSvg, boundsOf, hitTest, isDegenerate, makeAnnotation, pick, sequenceNumbers, spanCorners, translate,
-  type Annotation, type RectAnn, DEFAULT_STYLE,
+  type Annotation, type RectAnn, type TextAnn, DEFAULT_STYLE,
 } from "../src/lib/annotations";
 
 const mk = (kind: Parameters<typeof makeAnnotation>[0], id: string, x = 0, y = 0) =>
@@ -74,5 +74,29 @@ describe("size presets", () => {
     expect(sizeScale("blur")).toBeNull();
     expect(sizeScale("text")?.key).toBe("size");
     expect(sizeScale(null)?.key).toBe("width");
+  });
+});
+
+describe("size levels, arrows and text shadow", () => {
+  it("one level index gives matching sizes for every tool", () => {
+    const style = { color: "#000", level: 5 };
+    const line = makeAnnotation("line", "l", 0, 0, style);
+    const text = makeAnnotation("text", "t", 0, 0, style);
+    expect(line.kind === "line" && line.width).toBe(14);
+    expect(text.kind === "text" && text.size).toBe(58);
+    expect(sizeScale("line")!.values).toHaveLength(7);
+    expect(sizeScale("text")!.values).toHaveLength(7);
+  });
+  it("arrow tip sits on the endpoint and the shaft stops short of it", () => {
+    const a = { ...mk("line", "a"), x1: 0, y1: 0, x2: 100, y2: 0, arrow: "end" as const, width: 5 };
+    const svg = annotationsToSvg([a], "", 200, 200);
+    expect(svg).toMatch(/<polygon points="100,0 /);
+    const x2 = Number(/<line [^>]*x2="([\d.]+)"/.exec(svg)![1]);
+    expect(x2).toBeLessThan(100);
+  });
+  it("text shadow adds a filter only when enabled", () => {
+    const t = { ...(mk("text", "t") as TextAnn), shadow: true };
+    expect(annotationsToSvg([t], "", 100, 100)).toContain('filter="url(#shadow-t)"');
+    expect(annotationsToSvg([{ ...t, shadow: false }], "", 100, 100)).not.toContain("shadow-");
   });
 });
