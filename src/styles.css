@@ -243,3 +243,5 @@ input.hex { width: 84px; padding: 4px 8px; font: 12px ui-monospace, Menlo, Conso
 input.hex.bad { border-color: #dc2626; outline-color: #dc2626; }
 .tb-pop input.hex { background: #ffffff14; border-color: #ffffff2e; color: #e5e7eb; }
 .dialog label input.hex { width: 84px; }
+.reset-slot { display: inline-flex; justify-content: flex-end; width: 44px; flex: none; }
+.dialog input[type="color"].swatch-in { width: 44px; height: 28px; flex: none; padding: 0; }

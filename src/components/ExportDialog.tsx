@@ -321,9 +321,9 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               {[...COLOR_ROWS, ...(templateInfo(o.template).band ? [{ key: "title" as const, label: "Title", hint: "Document title on the header band" }] : [])].map(({ key, label, hint }) => (
                 <label key={key} title={hint}>{label}
                   <span className="inline">
-                    {o.colors[key] && <button className="link" onClick={() => resetColor(key)}>Reset</button>}
+                    <span className="reset-slot">{o.colors[key] && <button className="link" onClick={() => resetColor(key)}>Reset</button>}</span>
                     <HexInput value={colors[key]} onChange={(v) => setColor(key, v)} />
-                    <input type="color" value={colors[key]} onChange={(e) => setColor(key, e.target.value)} />
+                    <input type="color" className="swatch-in" value={colors[key]} onChange={(e) => setColor(key, e.target.value)} />
                   </span>
                 </label>
               ))}
