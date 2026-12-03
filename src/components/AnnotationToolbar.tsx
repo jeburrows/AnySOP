@@ -129,7 +129,7 @@ export default function AnnotationToolbar(p: Props) {
               )}
             </div>
             <div className={`tb-sizes${scale ? "" : " off"}`} title="Size">
-              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              {[0, 1, 2, 3, 4, 5].map((i) => (
                 <button key={i} disabled={!scale} className={`dot${activeDot === i ? " on" : ""}`} aria-label={`Size ${i + 1}`} onClick={() => setSize(i)}>
                   <span style={{ width: 3 + i * 2.5, height: 3 + i * 2.5 }} />
                 </button>

@@ -84,8 +84,8 @@ describe("size levels, arrows and text shadow", () => {
     const text = makeAnnotation("text", "t", 0, 0, style);
     expect(line.kind === "line" && line.width).toBe(14);
     expect(text.kind === "text" && text.size).toBe(58);
-    expect(sizeScale("line")!.values).toHaveLength(7);
-    expect(sizeScale("text")!.values).toHaveLength(7);
+    expect(sizeScale("line")!.values).toHaveLength(6);
+    expect(sizeScale("text")!.values).toHaveLength(6);
   });
   it("arrow tip sits on the endpoint and the shaft stops short of it", () => {
     const a = { ...mk("line", "a"), x1: 0, y1: 0, x2: 100, y2: 0, arrow: "end" as const, width: 5 };

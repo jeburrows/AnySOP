@@ -293,9 +293,9 @@ export interface SizeScale { key: "width" | "size"; values: number[] }
 /** Which property the size dots control for an annotation kind (null = not applicable). All scales have the same number of steps. */
 export function sizeScale(kind: Annotation["kind"] | null): SizeScale | null {
   switch (kind) {
-    case null: case "line": case "rect": case "oval": return { key: "width", values: [1, 2, 4, 6, 10, 14, 20] };
-    case "text": return { key: "size", values: [12, 16, 22, 30, 42, 58, 80] };
-    case "sequence": return { key: "size", values: [18, 24, 32, 40, 52, 66, 84] };
+    case null: case "line": case "rect": case "oval": return { key: "width", values: [1, 2, 4, 6, 10, 14] };
+    case "text": return { key: "size", values: [12, 16, 22, 30, 42, 58] };
+    case "sequence": return { key: "size", values: [18, 24, 32, 40, 52, 66] };
     default: return null;
   }
 }
