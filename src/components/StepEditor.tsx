@@ -34,6 +34,7 @@ export default function StepEditor() {
     return i < 0 ? "" : numberSteps(s.project.steps)[i];
   });
   const imgUrl = useImageUrl(media);
+  const [over, setOver] = useState(false);
   const [view, setViewState] = useState<View>(loadView);
   const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
   const html = useMemo(() => md.render(step?.instructions ?? ""), [step?.instructions]);
@@ -45,7 +46,18 @@ export default function StepEditor() {
     clearCropUndo(step.id);
     setImage(step.id, png, width, height);
   };
+  /** Files picked with Browse: the first fills this step, any others become new steps after it. */
+  const browse = async (list: FileList | null) => {
+    const files = Array.from(list ?? []).filter((f) => f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.name));
+    if (!files.length) return;
+    await loadImage(files[0]);
+    for (const f of files.slice(1)) {
+      const { png, width, height } = await toPng(f);
+      useStore.getState().addImageStep(png, width, height);
+    }
+  };
   const onDrop = (e: React.DragEvent) => {
+    setOver(false);
     const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/"));
     if (file) {
       e.preventDefault();
@@ -114,7 +126,7 @@ export default function StepEditor() {
             </div>
           )}
         </div>
-        <div className="shot" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+        <div className={`shot${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
           {imgUrl && step.image ? (
             <AnnotationCanvas
               imageUrl={imgUrl}
@@ -131,6 +143,10 @@ export default function StepEditor() {
               <span className="drop-icon">{Icons.image}</span>
               <strong>Paste a screenshot</strong>
               <span>⌘V / Ctrl+V — or drop image files anywhere in the window</span>
+              <label className="mini-btn browse" title="Choose one or more image files from your computer">
+                Browse…
+                <input type="file" accept="image/*,.svg" multiple hidden onChange={(e) => { const l = e.target.files; void browse(l).then(() => { e.target.value = ""; }); }} />
+              </label>
               {removed && (
                 <span className="undo-note">Screenshot removed. <button className="link" onClick={() => restoreImage(step.id)}>Undo</button></span>
               )}
