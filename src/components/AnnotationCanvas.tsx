@@ -223,6 +223,7 @@ export default function AnnotationCanvas({ imageUrl, width, height, annotations,
   const onKeyDown = (e: React.KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if ((e.target as HTMLElement).closest?.('[role="combobox"]')) return; // dropdowns handle their own keys
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "z") {
       e.preventDefault();

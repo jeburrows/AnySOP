@@ -57,7 +57,7 @@ header .sep { width: 1px; height: 20px; background: var(--bd); }
 .dialog { background: Canvas; color: CanvasText; border: 1px solid var(--bd); border-radius: 10px; padding: 18px 20px; width: min(460px, 92vw); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px #0005; }
 .dialog h3 { margin: 0 0 4px; }
 .dialog label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.dialog label input[type="text"], .dialog label input:not([type]), .dialog label select { width: 250px; }
+.dialog label input[type="text"], .dialog label input:not([type]), .dialog label select, .dialog label .dd { width: 250px; }
 .dialog .chk { justify-content: flex-start; }
 .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .dialog .primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 6px; padding: 4px 14px; }
@@ -178,7 +178,7 @@ button.link { color: var(--accent-text); }
 .dialog.wide { width: min(1000px, 95vw); max-height: 92vh; }
 .dialog-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden; min-height: 0; padding-right: 16px; margin-right: -6px; scrollbar-gutter: stable; }
 .dialog-body > * { min-width: 0; }
-.dialog.wide label input:not([type]), .dialog.wide label select { width: min(250px, 55%); min-width: 0; }
+.dialog.wide label input:not([type]), .dialog.wide label select, .dialog.wide label .dd { width: min(250px, 55%); min-width: 0; }
 .dialog.wide .hint { overflow-wrap: anywhere; }
 .dialog h5 { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--bd); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; opacity: .6; }
 .dialog .hint { margin: -4px 0 0; font-size: 12px; opacity: .7; }
@@ -216,3 +216,22 @@ button.link { color: var(--accent-text); }
 .sec > :not(summary) { margin-top: 10px; }
 .sec > :not(summary):last-child { margin-bottom: 4px; }
 @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+
+/* dropdown (matches the other fields open and closed) */
+.dd { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; font-size: var(--fs); padding: 5px 8px 5px 10px; background: var(--field); border: 1px solid var(--bd); border-radius: var(--radius); color: inherit; cursor: pointer; }
+.dd:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--bd)); }
+.dd.open { border-color: var(--accent); }
+.dd-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dd-caret { flex: none; opacity: .7; }
+.dd-pop { position: fixed; z-index: 100; margin: 0; padding: 4px; list-style: none; overflow-y: auto; background: var(--field); color: CanvasText; border: 1px solid var(--bd); border-radius: var(--radius); box-shadow: 0 8px 28px #0005; font-size: var(--fs); }
+.dd-opt { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 6px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.dd-opt.active { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.dd-opt.sel { font-weight: 600; }
+.dd-tick { width: 14px; text-align: center; color: var(--accent-text); flex: none; }
+.dd-group { padding: 8px 10px 3px 20px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .55; }
+
+/* spacing inside export sections */
+.dialog .sec > .hint, .dialog .sec > .font-role > .hint { margin: 0; line-height: 1.4; }
+.dialog .sec > .hint { margin-top: 2px; }
+.font-role { gap: 6px; }
+.sec > .font-role + .font-role, .sec > .font-role + .hint { margin-top: 14px; }

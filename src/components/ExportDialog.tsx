@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Dropdown from "./Dropdown";
 import { toPng } from "../lib/files";
 import { previewExport, runExport, type Format } from "../lib/export/run";
 import { analyzeFontFiles, fontKey, styleLabel, type LoadedFont } from "../lib/export/fonts";
@@ -194,11 +195,9 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
         <h3>Export manual</h3>
         <div className="dialog-body">
           <label>Format
-            <select value={format} onChange={(e) => setFormat(e.target.value as Format)}>
-              <option value="pdf">PDF</option>
-              <option value="html">HTML (single file)</option>
-              <option value="markdown">Markdown (zip with images)</option>
-            </select>
+            <Dropdown value={format} onChange={(v) => setFormat(v as Format)} options={[
+              { value: "pdf", label: "PDF" }, { value: "html", label: "HTML (single file)" }, { value: "markdown", label: "Markdown (zip with images)" },
+            ]} />
           </label>
           <label className="chk"><input type="checkbox" checked={o.showStepNumbers} onChange={(e) => set({ showStepNumbers: e.target.checked })} /> Show step numbers</label>
 
@@ -209,10 +208,7 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               <details className="sec" open>
                 <summary>Saved settings</summary>
               <label>Preset
-                <select value={presetId} onChange={(e) => choosePreset(e.target.value)}>
-                  <option value="">Custom (not saved)</option>
-                  {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
+                <Dropdown value={presetId} onChange={choosePreset} options={[{ value: "", label: "Custom (not saved)" }, ...presets.map((p) => ({ value: p.id, label: p.name }))]} />
               </label>
               <div className="preset-actions">
                 {selected && dirty && <button onClick={updateSelected}>Update “{selected.name}”</button>}
@@ -239,27 +235,18 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               <details className="sec" open>
                 <summary>Layout</summary>
               <label>Template
-                <select value={o.template} onChange={(e) => set({ template: e.target.value as TemplateId })}>
-                  {TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
+                <Dropdown value={o.template} onChange={(v) => set({ template: v as TemplateId })} options={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))} />
               </label>
               <label>Steps
-                <select value={o.layout} onChange={(e) => set({ layout: e.target.value as Layout })}>
-                  {LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                </select>
+                <Dropdown value={o.layout} onChange={(v) => set({ layout: v as Layout })} options={LAYOUTS.map((l) => ({ value: l.id, label: l.name }))} />
               </label>
               <p className="hint">{layoutHint}{format === "html" ? " (HTML applies page breaks when printed.)" : ""}</p>
               <label>Screenshot corners
-                <select value={o.imageRadius} onChange={(e) => set({ imageRadius: e.target.value as ImageRadius })}>
-                  {IMAGE_RADII.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                </select>
+                <Dropdown value={o.imageRadius} onChange={(v) => set({ imageRadius: v as ImageRadius })} options={IMAGE_RADII.map((r) => ({ value: r.id, label: r.name }))} />
               </label>
               {format === "pdf" && (
                 <label>Page size
-                  <select value={o.pageSize} onChange={(e) => set({ pageSize: e.target.value as ExportOptions["pageSize"] })}>
-                    <option value="letter">US Letter</option>
-                    <option value="a4">A4</option>
-                  </select>
+                  <Dropdown value={o.pageSize} onChange={(v) => set({ pageSize: v as ExportOptions["pageSize"] })} options={[{ value: "letter", label: "US Letter" }, { value: "a4", label: "A4" }]} />
                 </label>
               )}
               </details>
@@ -286,17 +273,15 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
                 return (
                   <div key={id} className="font-role">
                     <label title={hint}>{label}
-                      <select value={c.family === "custom" ? `c:${c.custom}` : c.family}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          setFont(id, v.startsWith("c:") ? { family: "custom", custom: v.slice(2) } : { family: v as "sans" | "serif" | "mono", custom: "" });
-                        }}>
-                        <option value="sans">Sans-serif</option>
-                        <option value="serif">Serif</option>
-                        <option value="mono">Monospace</option>
-                        {library.length > 0 && <optgroup label="Your fonts">{library.map((f) => <option key={f.name} value={`c:${f.name}`}>{f.name}</option>)}</optgroup>}
-                        {missing && <option value={`c:${c.custom}`}>{c.custom} (not installed)</option>}
-                      </select>
+                      <Dropdown
+                        value={c.family === "custom" ? `c:${c.custom}` : c.family}
+                        onChange={(v) => setFont(id, v.startsWith("c:") ? { family: "custom", custom: v.slice(2) } : { family: v as "sans" | "serif" | "mono", custom: "" })}
+                        options={[
+                          { value: "sans", label: "Sans-serif" }, { value: "serif", label: "Serif" }, { value: "mono", label: "Monospace" },
+                          ...library.map((f) => ({ value: `c:${f.name}`, label: f.name, group: "Your fonts" })),
+                          ...(missing ? [{ value: `c:${c.custom}`, label: `${c.custom} (not installed)`, group: "Your fonts" }] : []),
+                        ]}
+                      />
                     </label>
                     <span className="inline">
                       <label className="mini-btn" title="Add .ttf or .otf files; select the Regular, Bold and Italic files of one family together">

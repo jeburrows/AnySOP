@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PRESET_COLORS, nearestIndex, sizeScale, type Annotation, type Style, type Tool } from "../lib/annotations";
+import Dropdown from "./Dropdown";
 import { Icons } from "./icons";
 
 const TOOLS: { id: Tool; icon: ReactNode; label: string; key: string }[] = [
@@ -66,9 +67,9 @@ export default function AnnotationToolbar(p: Props) {
   const strip: ReactNode[] = [];
   if (sel?.kind === "line") strip.push(
     <label key="arrow">Arrow
-      <select value={sel.arrow} onChange={(e) => p.patch({ arrow: e.target.value })}>
-        <option value="end">End →</option><option value="start">Start ←</option><option value="both">Both ↔</option><option value="none">None</option>
-      </select>
+      <Dropdown value={sel.arrow} onChange={(v) => p.patch({ arrow: v })} options={[
+        { value: "end", label: "End →" }, { value: "start", label: "Start ←" }, { value: "both", label: "Both ↔" }, { value: "none", label: "None" },
+      ]} />
     </label>);
   if (sel && (sel.kind === "rect" || sel.kind === "oval")) strip.push(
     <label key="fill">Fill <input type="range" min={0} max={1} step={0.05} value={sel.fillOpacity} onChange={(e) => p.patch({ fillOpacity: +e.target.value })} /></label>);
