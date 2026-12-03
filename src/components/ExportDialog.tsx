@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { toPng } from "../lib/files";
 import { previewExport, runExport, type Format } from "../lib/export/run";
-import { loadGoogleFont, POPULAR_FONTS } from "../lib/export/googleFonts";
+import { analyzeFontFiles, fontKey, styleLabel, type LoadedFont } from "../lib/export/fonts";
+import { listFonts, removeFont, saveFont } from "../lib/fontLibrary";
 import {
-  FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES, isValidFontName, resolveColors, templateInfo,
+  FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES, customName, resolveColors, templateInfo,
   type ColorSet, type ExportOptions, type FontChoice, type FontRole, type ImageRadius, type Layout, type TemplateId,
 } from "../lib/export/options";
 import {
@@ -42,7 +43,11 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
   const [format, setFormat] = useState<Format>("pdf");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Note | null>(null);
-  const [fontChecks, setFontChecks] = useState<Partial<Record<FontRole, Note>>>({});
+  const [library, setLibrary] = useState<LoadedFont[]>([]);
+  const [libraryReady, setLibraryReady] = useState(false);
+  const [fontNote, setFontNote] = useState<Note | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<FontRole | null>(null);
+  useEffect(() => { listFonts().then((l) => { setLibrary(l); setLibraryReady(true); }).catch(() => setFontNote({ ok: false, text: "The font library could not be opened, so added fonts are unavailable." })); }, []);
   const [logoError, setLogoError] = useState("");
   const [naming, setNaming] = useState(false);
   const [newName, setNewName] = useState("");
@@ -72,7 +77,7 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
     setConfirmDelete(false);
     setNaming(false);
     setPresetNote(null);
-    setFontChecks({});
+    setFontNote(null);
     setLogoError("");
     const p = presets.find((x) => x.id === id);
     if (p) setO(fromSettings(p.settings, accent));
@@ -112,18 +117,37 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
   const setColor = (k: keyof ColorSet, v: string) => set({ colors: { ...o.colors, [k]: v } });
   const resetColor = (k: keyof ColorSet) => { const c = { ...o.colors }; delete c[k]; set({ colors: c }); };
 
-  const setFont = (role: FontRole, patch: Partial<FontChoice>) => {
-    set({ fonts: { ...o.fonts, [role]: { ...o.fonts[role], ...patch } } });
-    setFontChecks((c) => ({ ...c, [role]: undefined }));
+  const setFont = (role: FontRole, c: FontChoice) => {
+    set({ fonts: { ...o.fonts, [role]: c } });
+    setConfirmRemove(null);
   };
-  const checkFont = async (role: FontRole) => {
-    setFontChecks((c) => ({ ...c, [role]: { ok: true, text: "Checking…" } }));
+  const addFontFiles = async (role: FontRole, list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    setFontNote(null);
     try {
-      const f = await loadGoogleFont(o.fonts[role].google);
-      setFontChecks((c) => ({ ...c, [role]: { ok: true, text: `Found “${f.name}” (${f.faces.length} style${f.faces.length === 1 ? "" : "s"}).` } }));
+      const files = await Promise.all(Array.from(list).map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+      const { fonts, errors } = analyzeFontFiles(files);
+      for (const f of fonts) await saveFont(f);
+      if (fonts.length) {
+        setLibrary(await listFonts());
+        setFont(role, { family: "custom", custom: fonts[0].name });
+      }
+      const added = fonts.map((f) => `“${f.name}” (${f.faces.map(styleLabel).join(", ")})`).join("; ");
+      setFontNote({ ok: errors.length === 0, text: [fonts.length ? `Added ${added}.` : "", ...errors].filter(Boolean).join(" ") });
     } catch (e) {
-      setFontChecks((c) => ({ ...c, [role]: { ok: false, text: e instanceof Error ? e.message : String(e) } }));
+      setFontNote({ ok: false, text: e instanceof Error ? e.message : String(e) });
     }
+  };
+  const removeCustom = async (role: FontRole) => {
+    const name = customName(o.fonts[role]);
+    if (!name) return;
+    await removeFont(name);
+    setLibrary(await listFonts());
+    const fonts = { ...o.fonts };
+    for (const r of FONT_ROLES) if (customName(fonts[r.id])?.toLowerCase() === name.toLowerCase()) fonts[r.id] = { family: "sans", custom: "" };
+    set({ fonts });
+    setConfirmRemove(null);
+    setFontNote({ ok: true, text: `Removed “${name}” from your font library.` });
   };
 
   const showPreview = async () => {
@@ -158,9 +182,11 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
   };
 
   const styled = format !== "markdown";
-  const googleBad = FONT_ROLES.some(({ id }) => o.fonts[id].family === "google" && !isValidFontName(o.fonts[id].google));
+  const inLibrary = (n: string) => library.some((f) => fontKey(f.name) === fontKey(n));
+  const missingFonts = !libraryReady ? [] : FONT_ROLES.map(({ id }) => customName(o.fonts[id])).filter((n): n is string => !!n && !inLibrary(n));
+  const fontsBad = missingFonts.length > 0;
   const layoutHint = LAYOUTS.find((l) => l.id === o.layout)?.hint;
-  const anyGoogle = FONT_ROLES.some(({ id }) => o.fonts[id].family === "google");
+  const anyCustom = FONT_ROLES.some(({ id }) => o.fonts[id].family === "custom");
 
   return (
     <div className="backdrop" onClick={onClose}>
@@ -236,32 +262,43 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               <h5>Fonts</h5>
               {FONT_ROLES.map(({ id, label, hint }) => {
                 const c = o.fonts[id];
-                const check = fontChecks[id];
+                const name = customName(c);
+                const missing = libraryReady && !!name && !inLibrary(name);
                 return (
                   <div key={id} className="font-role">
                     <label title={hint}>{label}
-                      <select value={c.family} onChange={(e) => setFont(id, { family: e.target.value as FontChoice["family"] })}>
+                      <select value={c.family === "custom" ? `c:${c.custom}` : c.family}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setFont(id, v.startsWith("c:") ? { family: "custom", custom: v.slice(2) } : { family: v as "sans" | "serif" | "mono", custom: "" });
+                        }}>
                         <option value="sans">Sans-serif</option>
                         <option value="serif">Serif</option>
                         <option value="mono">Monospace</option>
-                        <option value="google">Google Font…</option>
+                        {library.length > 0 && <optgroup label="Your fonts">{library.map((f) => <option key={f.name} value={`c:${f.name}`}>{f.name}</option>)}</optgroup>}
+                        {missing && <option value={`c:${c.custom}`}>{c.custom} (not installed)</option>}
                       </select>
                     </label>
-                    {c.family === "google" && (
-                      <>
-                        <span className="inline">
-                          <input list="google-fonts" value={c.google} placeholder="e.g. Space Grotesk, Inter, JetBrains Mono" onChange={(e) => setFont(id, { google: e.target.value })} />
-                          <button disabled={!isValidFontName(c.google)} onClick={() => void checkFont(id)}>Check</button>
-                        </span>
-                        {check && <p className={`hint${check.ok ? "" : " err"}`}>{check.text}</p>}
-                      </>
-                    )}
+                    <span className="inline">
+                      <label className="mini-btn" title="Add .ttf or .otf files; select the Regular, Bold and Italic files of one family together">
+                        Add font files…
+                        <input type="file" multiple accept=".ttf,.otf,font/ttf,font/otf" hidden onChange={(e) => { const l = e.target.files; void addFontFiles(id, l).then(() => { e.target.value = ""; }); }} />
+                      </label>
+                      {name && !missing && !confirmRemove && <button onClick={() => setConfirmRemove(id)}>Remove from library</button>}
+                      {confirmRemove === id && (
+                        <>
+                          <button className="danger" onClick={() => void removeCustom(id)}>Remove “{name}”?</button>
+                          <button onClick={() => setConfirmRemove(null)}>Keep</button>
+                        </>
+                      )}
+                    </span>
+                    {missing && <p className="hint err">“{c.custom}” isn’t in this copy of AnySOP. Add its font files or choose another font.</p>}
                     <p className="hint">{hint}</p>
                   </div>
                 );
               })}
-              <datalist id="google-fonts">{POPULAR_FONTS.map((f) => <option key={f} value={f} />)}</datalist>
-              {anyGoogle && <p className="hint">Google Fonts are downloaded when you export (internet required) and embedded in the file, so the result works offline.{format === "pdf" ? " In PDFs, Latin characters only; other scripts print as “?”." : ""}</p>}
+              {fontNote && <p className={`hint${fontNote.ok ? "" : " err"}`}>{fontNote.text}</p>}
+              <p className="hint">Add TrueType or OpenType files (.ttf, .otf); pick the Regular, Bold and Italic files of a family together. Fonts stay on this computer. {anyCustom ? "They are embedded in PDF and HTML exports, so check your font license allows that." : ""}{anyCustom && format === "pdf" ? " In PDFs, characters the font doesn’t contain print as “?”." : ""}</p>
 
               <h5>Colors</h5>
               {[...COLOR_ROWS, ...(templateInfo(o.template).band ? [{ key: "title" as const, label: "Title", hint: "Document title on the header band" }] : [])].map(({ key, label, hint }) => (
@@ -302,8 +339,8 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
         )}
         <div className="actions">
           <button onClick={onClose}>Close</button>
-          <button disabled={busy || (styled && googleBad)} onClick={() => void showPreview()}>Preview</button>
-          <button className="primary" disabled={busy || (styled && googleBad)} onClick={() => void go()}>{busy ? "Exporting…" : "Export…"}</button>
+          <button disabled={busy || (styled && fontsBad)} onClick={() => void showPreview()}>Preview</button>
+          <button className="primary" disabled={busy || (styled && fontsBad)} onClick={() => void go()}>{busy ? "Exporting…" : "Export…"}</button>
         </div>
       </div>
     </div>

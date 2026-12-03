@@ -7,7 +7,7 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 describe("export presets", () => {
   const custom = {
     ...DEFAULT_EXPORT, template: "corporate" as const, layout: "perPage" as const, footerText: "Acme",
-    fonts: { headline: { family: "google" as const, google: "Space Grotesk" }, subHeadline: { family: "google" as const, google: "Inter" }, body: { family: "google" as const, google: "JetBrains Mono" } },
+    fonts: { headline: { family: "custom" as const, custom: "Space Grotesk" }, subHeadline: { family: "custom" as const, custom: "Inter" }, body: { family: "custom" as const, custom: "JetBrains Mono" } },
     colors: { headline: "#112233" }, logo: { png: new Uint8Array([137, 80, 78, 71, 0, 255, 128]), width: 20, height: 10 },
   };
   it("round-trips settings, including the logo, and never stores the accent", () => {
@@ -15,7 +15,7 @@ describe("export presets", () => {
     expect(JSON.stringify(s)).not.toContain("accent");
     const back = fromSettings(JSON.parse(JSON.stringify(s)), "#00ff00");
     expect(back.accent).toBe("#00ff00");
-    expect(back.fonts.subHeadline.google).toBe("Inter");
+    expect(back.fonts.subHeadline.custom).toBe("Inter");
     expect(Array.from(back.logo!.png)).toEqual([137, 80, 78, 71, 0, 255, 128]);
   });
   it("stores and reloads a list through storage", () => {
@@ -31,9 +31,11 @@ describe("export presets", () => {
     const store = mem();
     store.setItem(PRESETS_KEY, "{nope");
     expect(loadPresets(store)).toEqual([]);
-    const s = normalizeSettings({ template: "x", layout: 5, font: "google", fonts: { body: { family: "comic", google: "bad;name" } }, colors: { h1: "red", h2: "#abcdef", body: "#010203", zzz: "#000000" }, logo: { png: 5 } });
+    const s = normalizeSettings({ template: "x", layout: 5, font: "google", fonts: { body: { family: "comic", custom: "bad;name" }, headline: { family: "google", google: "Inter" }, subHeadline: { family: "custom", custom: "bad;name" } }, colors: { h1: "red", h2: "#abcdef", body: "#010203", zzz: "#000000" }, logo: { png: 5 } });
     expect(s.template).toBe("clean");
-    expect(s.fonts.body).toEqual({ family: "sans", google: "" });
+    expect(s.fonts.body).toEqual({ family: "sans", custom: "" });
+    expect(s.fonts.headline).toEqual({ family: "sans", custom: "" }); // old Google Font choices fall back
+    expect(s.fonts.subHeadline).toEqual({ family: "sans", custom: "" });
     expect(s.colors).toEqual({ subHeadline: "#abcdef", body: "#010203" }); // legacy h2 migrates, bad values drop
     expect(s.logo).toBeNull();
   });

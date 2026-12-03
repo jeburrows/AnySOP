@@ -1,8 +1,8 @@
 import MarkdownIt from "markdown-it";
 import type { Project } from "../model";
 import { planSteps, stripMarkdown } from "./common";
-import type { LoadedFont } from "./googleFonts";
-import { cssFontStack, googleFontNames, imageRadiusPx, resolveColors, templateInfo, type ExportOptions } from "./options";
+import { fontKey, type LoadedFont } from "./fonts";
+import { cssFontStack, customFontNames, imageRadiusPx, resolveColors, templateInfo, type ExportOptions } from "./options";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -17,15 +17,15 @@ const toDataUrl = (png: Uint8Array) => `data:image/png;base64,${base64(png)}`;
 /** @font-face rules with the font files embedded, so the page works offline. */
 function fontFaceCss(name: string, font: LoadedFont): string {
   return font.faces
-    .map((f) => `@font-face{font-family:"${name}";font-style:${f.italic ? "italic" : "normal"};font-weight:${f.weight};font-display:swap;src:url(data:font/woff2;base64,${base64(f.bytes)}) format("woff2");}`)
+    .map((f) => `@font-face{font-family:"${name}";font-style:${f.italic ? "italic" : "normal"};font-weight:${f.weight};font-display:swap;src:url(data:font/${f.format === "otf" ? "otf" : "ttf"};base64,${base64(f.bytes)}) format("${f.format === "otf" ? "opentype" : "truetype"}");}`)
     .join("\n");
 }
 
-export function buildCss(o: ExportOptions, google: Map<string, LoadedFont> = new Map()): string {
+export function buildCss(o: ExportOptions, fonts: Map<string, LoadedFont> = new Map()): string {
   const t = templateInfo(o.template);
   const c = resolveColors(o);
   const condensed = o.layout === "condensed";
-  return `${googleFontNames(o).flatMap((n) => (google.get(n) ? [fontFaceCss(n, google.get(n)!)] : [])).join("\n")}
+  return `${customFontNames(o).flatMap((n) => (fonts.get(fontKey(n)) ? [fontFaceCss(n, fonts.get(fontKey(n))!)] : [])).join("\n")}
 :root { --accent: ${o.accent}; --c-title: ${c.title}; --c-head: ${c.headline}; --c-sub: ${c.subHeadline}; --c-body: ${c.body}; --f-head: ${cssFontStack(o.fonts.headline)}; --f-sub: ${cssFontStack(o.fonts.subHeadline)}; --f-body: ${cssFontStack(o.fonts.body)}; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: var(--f-body); color: var(--c-body); line-height: ${condensed ? 1.45 : 1.55}; font-size: ${condensed ? "15px" : "16px"}; background: #fff; }
@@ -61,7 +61,7 @@ footer.doc { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb;
 }
 
 /** Self-contained HTML document. `images` maps step id -> PNG bytes (already flattened with annotations). */
-export function exportHtml(project: Project, images: Map<string, Uint8Array>, o: ExportOptions, google: Map<string, LoadedFont> = new Map()): string {
+export function exportHtml(project: Project, images: Map<string, Uint8Array>, o: ExportOptions, fonts: Map<string, LoadedFont> = new Map()): string {
   const steps = planSteps(project);
   const title = stripMarkdown(project.title) || "Untitled manual";
   const toc = steps.length > 1
@@ -86,7 +86,7 @@ export function exportHtml(project: Project, images: Map<string, Uint8Array>, o:
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="AnySOP"><title>${esc(title)}</title>
-<style>${buildCss(o, google)}</style></head>
+<style>${buildCss(o, fonts)}</style></head>
 <body><div class="page">
 <header class="doc"><h1>${esc(title)}</h1>${logo}</header>
 ${project.description.trim() ? `<div class="description">${md.render(project.description)}</div>` : ""}

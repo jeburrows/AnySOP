@@ -90,7 +90,7 @@ describe("html", () => {
 describe("pdf", () => {
   it.each(["clean", "corporate", "technical"] as const)("builds a valid PDF (%s)", async (template) => {
     const logo = { png: png(120, 40, [200, 30, 60]), width: 120, height: 40 };
-    const bytes = await exportPdf(project, images, { ...DEFAULT_EXPORT, template, accent: template === "corporate" ? "#1e3a5f" : "#2563eb", footerText: "Acme IT - Internal", logo, fonts: { headline: { family: template === "technical" ? "mono" : "sans", google: "" }, subHeadline: { family: "sans", google: "" }, body: { family: template === "technical" ? "mono" : "sans", google: "" } } });
+    const bytes = await exportPdf(project, images, { ...DEFAULT_EXPORT, template, accent: template === "corporate" ? "#1e3a5f" : "#2563eb", footerText: "Acme IT - Internal", logo, fonts: { headline: { family: template === "technical" ? "mono" : "sans", custom: "" }, subHeadline: { family: "sans", custom: "" }, body: { family: template === "technical" ? "mono" : "sans", custom: "" } } });
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
     expect(bytes.length).toBeGreaterThan(2000);
     writeFileSync(`/tmp/sop-test-${template}.pdf`, bytes);
@@ -105,7 +105,7 @@ describe("pdf", () => {
 });
 
 import { exportHtml as html2 } from "../src/lib/export/html";
-import { googleFontNames, resolveColors } from "../src/lib/export/options";
+import { customFontNames, resolveColors } from "../src/lib/export/options";
 
 describe("layouts, colors, fonts", () => {
   const many: Project = {
@@ -135,10 +135,10 @@ describe("layouts, colors, fonts", () => {
     expect(resolveColors({ ...base, colors: { subHeadline: "#112233", body: "junk" } })).toMatchObject({ subHeadline: "#112233", body: "#1f2937" });
   });
   it("puts colors, layout rules and per-role fonts into the HTML", () => {
-    const g = (name: string) => ({ name, faces: [{ weight: 400 as const, italic: false, bytes: new Uint8Array([1, 2, 3]) }] });
-    const fonts = { headline: { family: "google" as const, google: "Space Grotesk" }, subHeadline: { family: "google" as const, google: "Inter" }, body: { family: "google" as const, google: "Space Grotesk" } };
+    const g = (name: string) => ({ name, faces: [{ weight: 400 as const, italic: false, format: "ttf" as const, bytes: new Uint8Array([1, 2, 3]) }] });
+    const fonts = { headline: { family: "custom" as const, custom: "Space Grotesk" }, subHeadline: { family: "custom" as const, custom: "Inter" }, body: { family: "custom" as const, custom: "Space Grotesk" } };
     const out = html2(many, imgs, { ...DEFAULT_EXPORT, layout: "perPage", template: "corporate", colors: { headline: "#123456", subHeadline: "#654321", title: "#abcdef" }, fonts },
-      new Map([["Space Grotesk", g("Space Grotesk")], ["Inter", g("Inter")]]));
+      new Map([["space grotesk", g("Space Grotesk")], ["inter", g("Inter")]]));
     expect(out).toContain("--c-head: #123456");
     expect(out).toContain("--c-sub: #654321");
     expect(out).toContain("--c-title: #abcdef");
@@ -148,8 +148,10 @@ describe("layouts, colors, fonts", () => {
     expect(out).toContain('--f-body: "Space Grotesk"');
     expect(out.match(/@font-face\{font-family:"Space Grotesk"/g)?.length).toBe(1); // shared fonts embed once
     expect(out).toContain('@font-face{font-family:"Inter"');
-    const bad = { ...DEFAULT_EXPORT, fonts: { ...DEFAULT_EXPORT.fonts, body: { family: "google" as const, google: "bad;name" } } };
-    expect(googleFontNames(bad)).toEqual([]);
+    expect(out).toContain('format("truetype")');
+    const bad = { ...DEFAULT_EXPORT, fonts: { ...DEFAULT_EXPORT.fonts, body: { family: "custom" as const, custom: "bad;name" } } };
+    expect(customFontNames(bad)).toEqual([]);
+    expect(customFontNames({ ...DEFAULT_EXPORT, fonts })).toEqual(["Space Grotesk", "Inter"]);
     expect(html2(many, imgs, { ...DEFAULT_EXPORT, layout: "together" })).toContain("break-inside: avoid");
   });
 });

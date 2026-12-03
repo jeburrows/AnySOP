@@ -3,8 +3,8 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, appendBezierCurve, clip, closePath, endPath, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setLineWidth, setStrokingColor, stroke } from "pdf-lib";
 import type { Project } from "../model";
 import { planSteps, stripMarkdown } from "./common";
-import { faceBytes, type LoadedFont } from "./googleFonts";
-import { googleName, headingColor, hexToRgb, imageRadiusPx, resolveColors, templateInfo, type ExportOptions, type FontChoice, type Layout } from "./options";
+import { faceBytes, fontKey, type LoadedFont } from "./fonts";
+import { customName, headingColor, hexToRgb, imageRadiusPx, resolveColors, templateInfo, type ExportOptions, type FontChoice, type Layout } from "./options";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
 
@@ -27,7 +27,7 @@ const METRICS: Record<Layout, { body: number; lead: number; para: number; stepGa
 
 const col = (hex: string) => { const [r, g, b] = hexToRgb(hex); return rgb(r / 255, g / 255, b / 255); };
 
-async function loadFonts(doc: PDFDocument, o: ExportOptions, google: Map<string, LoadedFont>): Promise<Fonts> {
+async function loadFonts(doc: PDFDocument, o: ExportOptions, custom: Map<string, LoadedFont>): Promise<Fonts> {
   const F = StandardFonts;
   doc.registerFontkit(fontkit);
   const mono = await doc.embedFont(F.Courier);
@@ -36,30 +36,26 @@ async function loadFonts(doc: PDFDocument, o: ExportOptions, google: Map<string,
     serif: [F.TimesRoman, F.TimesRomanBold, F.TimesRomanItalic, F.TimesRomanBoldItalic],
     mono: [F.Courier, F.CourierBold, F.CourierOblique, F.CourierBoldOblique],
   } as const;
-  // PDF can't hold WOFF2, so unwrap each face to plain TrueType first (same bytes may repeat when a style falls back).
-  // The WASM decoder is not safe to run concurrently, so everything here is embedded one font at a time.
-  const ttfCache = new Map<Uint8Array, Uint8Array>();
-  const ttf = async (b: Uint8Array) => {
-    if (!ttfCache.has(b)) {
-      const { decompress } = (await import("wawoff2")).default as { decompress(b: Uint8Array): Promise<Uint8Array> };
-      ttfCache.set(b, new Uint8Array(await decompress(b)));
-    }
-    return ttfCache.get(b)!;
+  const embedded = new Map<Uint8Array, PDFFont>(); // a style that stands in for another is embedded once
+  const embed = async (bytes: Uint8Array) => {
+    let f = embedded.get(bytes);
+    if (!f) embedded.set(bytes, (f = await doc.embedFont(bytes, { subset: true })));
+    return f;
   };
   const cache = new Map<string, FontSet>(); // roles that share a font embed it once
   const setFor = async (c: FontChoice): Promise<FontSet> => {
-    const name = googleName(c);
-    const font = name ? google.get(name) : undefined;
-    const key = font ? `g:${name}` : `s:${c.family === "google" ? "sans" : c.family}`;
+    const name = customName(c);
+    const font = name ? custom.get(fontKey(name)) : undefined;
+    if (name && !font) throw new Error(`The font “${name}” isn't in your font library. Add its files again or choose another font.`);
+    const key = font ? `c:${fontKey(name!)}` : `s:${c.family === "custom" ? "sans" : c.family}`;
     const hit = cache.get(key);
     if (hit) return hit;
     let set: FontSet;
     if (font) {
-      const get = async (w: 400 | 700, i: boolean) => doc.embedFont(await ttf(faceBytes(font, w, i)), { subset: true });
-      const regular = await get(400, false), bold = await get(700, false), italic = await get(400, true), boldItalic = await get(700, true);
-      set = { regular, bold, italic, boldItalic };
+      const get = (w: 400 | 700, i: boolean) => embed(faceBytes(font, w, i));
+      set = { regular: await get(400, false), bold: await get(700, false), italic: await get(400, true), boldItalic: await get(700, true) };
     } else {
-      const [r, b, i, bi] = std[c.family === "google" ? "sans" : c.family];
+      const [r, b, i, bi] = std[c.family === "custom" ? "sans" : c.family];
       const regular = await doc.embedFont(r), bold = await doc.embedFont(b), italic = await doc.embedFont(i), boldItalic = await doc.embedFont(bi);
       set = { regular, bold, italic, boldItalic };
     }
@@ -136,13 +132,13 @@ function toBlocks(src: string): Block[] {
 }
 
 export async function exportPdf(
-  project: Project, images: Map<string, Uint8Array>, o: ExportOptions, google: Map<string, LoadedFont> = new Map(),
+  project: Project, images: Map<string, Uint8Array>, o: ExportOptions, custom: Map<string, LoadedFont> = new Map(),
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setCreator("AnySOP");
   doc.setProducer("AnySOP");
   doc.setTitle(stripMarkdown(project.title) || "Untitled manual");
-  const fonts = await loadFonts(doc, o, google);
+  const fonts = await loadFonts(doc, o, custom);
   const sanitizers = new Map<FontSet, (t: string) => string>();
   const cleanWith = (set: FontSet) => { let f = sanitizers.get(set); if (!f) sanitizers.set(set, (f = makeSanitizer(set.regular))); return f; };
   const clean = cleanWith(fonts.body);

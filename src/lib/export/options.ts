@@ -1,3 +1,4 @@
+import { fontKey, isValidFontName } from "./fonts";
 export type FontFamily = "sans" | "serif" | "mono";
 export type TemplateId = "clean" | "corporate" | "technical";
 export type PageSize = "letter" | "a4";
@@ -19,8 +20,8 @@ export interface ColorSet { title: string; headline: string; subHeadline: string
 /** Colors the user has changed; anything missing follows the template and accent. */
 export type ColorOverrides = Partial<ColorSet>;
 
-/** A built-in font family, or a Google Font typed by name. */
-export interface FontChoice { family: FontFamily | "google"; google: string }
+/** A built-in font family, or a font the user added from files (by family name, see fontLibrary). */
+export interface FontChoice { family: FontFamily | "custom"; custom: string }
 /** headline = title + Heading 1 (top-level steps); subHeadline = Heading 2/3 (sub-steps); body = everything else. */
 export type FontRole = "headline" | "subHeadline" | "body";
 export const FONT_ROLES: { id: FontRole; label: string; hint: string }[] = [
@@ -47,9 +48,9 @@ export const DEFAULT_EXPORT: ExportOptions = {
   template: "clean",
   accent: "#FF4F00",
   fonts: {
-    headline: { family: "sans", google: "" },
-    subHeadline: { family: "sans", google: "" },
-    body: { family: "sans", google: "" },
+    headline: { family: "sans", custom: "" },
+    subHeadline: { family: "sans", custom: "" },
+    body: { family: "sans", custom: "" },
   },
   layout: "together",
   imageRadius: "small",
@@ -87,20 +88,20 @@ export const CSS_FONTS: Record<FontFamily, string> = {
   mono: `ui-monospace, "SF Mono", Menlo, Consolas, monospace`,
 };
 
-/** Google font names are interpolated into CSS and URLs, so only plain names are accepted. */
-export const isValidFontName = (n: string) => /^[A-Za-z0-9][A-Za-z0-9 ]{0,60}$/.test(n.trim());
+/** The family name of a custom font choice, or null when it uses a built-in family. */
+export const customName = (c: FontChoice): string | null => (c.family === "custom" && isValidFontName(c.custom) ? c.custom.trim() : null);
 
-/** The validated Google font name for a choice, or null when it uses a built-in family. */
-export const googleName = (c: FontChoice): string | null => (c.family === "google" && isValidFontName(c.google) ? c.google.trim() : null);
-
-/** Every distinct Google font the options need downloaded. */
-export const googleFontNames = (o: ExportOptions): string[] =>
-  [...new Set(FONT_ROLES.map((r) => googleName(o.fonts[r.id])).filter((n): n is string => !!n))];
+/** Every distinct custom font the options need. */
+export const customFontNames = (o: ExportOptions): string[] => {
+  const seen = new Map<string, string>();
+  for (const r of FONT_ROLES) { const n = customName(o.fonts[r.id]); if (n && !seen.has(fontKey(n))) seen.set(fontKey(n), n); }
+  return [...seen.values()];
+};
 
 export function cssFontStack(c: FontChoice): string {
-  const g = googleName(c);
-  if (g) return `"${g}", ${CSS_FONTS.sans}`;
-  return CSS_FONTS[c.family === "google" ? "sans" : c.family];
+  const n = customName(c);
+  if (n) return `"${n}", ${CSS_FONTS.sans}`;
+  return CSS_FONTS[c.family === "custom" ? "sans" : c.family];
 }
 
 export function hexToRgb(hex: string): [number, number, number] {

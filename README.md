@@ -13,7 +13,7 @@ Create step-by-step instruction manuals and standard operating procedures (SOPs)
 - **Markdown instructions:** a formatting toolbar and shortcuts (⌘/Ctrl+B, I, K), list continuation, and a live preview.
 - **Nested steps:** up to five levels, with drag-and-drop ordering and automatic numbering (1, 1.1, 1.1.1).
 - **Three exports:** PDF, a single self-contained HTML file, and Markdown with images.
-- **Branding:** Clean, Corporate and Technical templates; three page layouts (condensed, keep steps together, one step per page); separate Headline, Sub-headline and Body fonts, including any Google Font; colors; logo (PNG, JPEG or SVG); footer text; rounded screenshot corners; and saved export presets.
+- **Branding:** Clean, Corporate and Technical templates; three page layouts (condensed, keep steps together, one step per page); separate Headline, Sub-headline and Body fonts, using fonts from your own .ttf/.otf files; colors; logo (PNG, JPEG or SVG); footer text; rounded screenshot corners; and saved export presets.
 - **Your theme color:** pick any accent color for the app.
 
 ## Installing
@@ -33,7 +33,7 @@ The installers are not code-signed yet, so your computer will warn you the first
 4. Drag steps to reorder them; use the indent/outdent buttons to nest.
 5. **Export** picks the format, template, layout, fonts, colors and logo. Save the combination as a preset to reuse it.
 
-Google Fonts are downloaded when you export (internet required) and embedded in the file, so the result works offline.
+Fonts come from your own files: in **Export**, choose **Add font files…** for each of Headline, Sub-headline and Body and pick the `.ttf`/`.otf` files (Regular, Bold, Italic) of a family. They're kept in the app and embedded in PDF and HTML exports. Make sure your font license allows embedding.
 
 ## Develop
 

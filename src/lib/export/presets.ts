@@ -1,7 +1,8 @@
 import {
-  DEFAULT_EXPORT, FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES, isValidFontName,
+  DEFAULT_EXPORT, FONT_ROLES, IMAGE_RADII, LAYOUTS, TEMPLATES,
   type ColorSet, type ExportOptions, type FontChoice,
 } from "./options";
+import { isValidFontName } from "./fonts";
 
 /** Everything about an export except the accent (always the app theme) — safe to store as JSON. */
 export type ExportSettings = Omit<ExportOptions, "accent" | "logo"> & {
@@ -32,7 +33,7 @@ export function fromSettings(s: ExportSettings, accent: string): ExportOptions {
   return { ...rest, accent, logo: logo && bytes ? { png: bytes, width: logo.width, height: logo.height } : null };
 }
 
-const FAMILIES = ["sans", "serif", "mono", "google"];
+const FAMILIES = ["sans", "serif", "mono", "custom"];
 const COLOR_KEYS: (keyof ColorSet)[] = ["title", "headline", "subHeadline", "body"];
 /** Colors saved before headline/sub-headline existed: Heading 1 → headline, Heading 2 → sub-headline. */
 const LEGACY_COLOR_KEYS: Record<string, keyof ColorSet> = { h1: "headline", h2: "subHeadline" };
@@ -40,9 +41,10 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 
 function fontChoice(raw: unknown, fallback: FontChoice): FontChoice {
   if (!isObj(raw)) return { ...fallback };
+  const custom = typeof raw.custom === "string" && isValidFontName(raw.custom) ? raw.custom.trim() : "";
   const family = FAMILIES.includes(raw.family as string) ? (raw.family as FontChoice["family"]) : fallback.family;
-  const google = typeof raw.google === "string" && (raw.google === "" || isValidFontName(raw.google)) ? raw.google : "";
-  return { family, google };
+  // a custom choice without a usable name (or an old Google Font choice) falls back to the default
+  return family === "custom" && !custom ? { ...fallback } : { family, custom: family === "custom" ? custom : "" };
 }
 
 /** Accept anything that was stored (older versions, hand-edited, corrupt) and return complete, valid settings. */
