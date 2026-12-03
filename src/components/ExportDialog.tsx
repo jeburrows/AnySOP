@@ -167,6 +167,14 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
     }
   };
 
+  const fontSummary = FONT_ROLES.map(({ id, label }) => {
+    const c = o.fonts[id];
+    const n = customName(c);
+    const lib = n ? library.find((f) => fontKey(f.name) === fontKey(n)) : undefined;
+    const styles = lib ? ` (${lib.faces.map(styleLabel).join(", ")})` : "";
+    return `${label}: ${n ?? ({ sans: "Sans-serif", serif: "Serif", mono: "Monospace", custom: "Sans-serif" } as const)[c.family]}${styles}`;
+  }).join("; ");
+
   const go = async () => {
     setBusy(true);
     setMsg(null);
@@ -174,7 +182,7 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
       saveLast(presetId, toSettings(o));
       const { project, media } = useStore.getState();
       const path = await runExport(format, project, media, { ...o, accent });
-      if (path) setMsg({ ok: true, text: `Saved ${path}` });
+      if (path) setMsg({ ok: true, text: `Saved ${path}${format === "markdown" ? "" : `. Fonts used: ${fontSummary}.`}` });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
