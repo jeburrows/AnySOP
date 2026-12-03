@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PRESET_COLORS, nearestIndex, sizeScale, type Annotation, type Style, type Tool } from "../lib/annotations";
 import Dropdown from "./Dropdown";
+import HexInput from "./HexInput";
 import { Icons } from "./icons";
 
 const TOOLS: { id: Tool; icon: ReactNode; label: string; key: string }[] = [
@@ -126,6 +127,7 @@ export default function AnnotationToolbar(p: Props) {
                     ))}
                   </div>
                   <label className="custom">Custom <input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
+                  <label className="custom">Hex <HexInput value={color} onChange={setColor} /></label>
                 </div>
               )}
             </div>

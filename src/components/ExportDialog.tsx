@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Dropdown from "./Dropdown";
+import HexInput from "./HexInput";
 import { toPng } from "../lib/files";
 import { previewExport, runExport, type Format } from "../lib/export/run";
 import { analyzeFontFiles, fontKey, styleLabel, type LoadedFont } from "../lib/export/fonts";
@@ -321,6 +322,7 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
                 <label key={key} title={hint}>{label}
                   <span className="inline">
                     {o.colors[key] && <button className="link" onClick={() => resetColor(key)}>Reset</button>}
+                    <HexInput value={colors[key]} onChange={(v) => setColor(key, v)} />
                     <input type="color" value={colors[key]} onChange={(e) => setColor(key, e.target.value)} />
                   </span>
                 </label>

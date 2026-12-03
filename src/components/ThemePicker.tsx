@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_ACCENT, THEME_PRESETS, applyTheme, loadAccent, saveAccent } from "../lib/theme";
+import HexInput from "./HexInput";
 import { Icons } from "./icons";
 
 export default function ThemePicker() {
@@ -29,6 +30,7 @@ export default function ThemePicker() {
             ))}
           </div>
           <label className="theme-custom">Custom <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} /></label>
+          <label className="theme-custom">Hex <HexInput value={accent} onChange={setAccent} /></label>
           <button className="mini-btn" onClick={() => setAccent(DEFAULT_ACCENT)}>Reset to orange</button>
         </div>
       )}

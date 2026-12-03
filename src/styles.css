@@ -239,3 +239,7 @@ button.link { color: var(--accent-text); }
 .drop .browse { margin-top: 6px; height: 30px; padding: 0 16px; font-size: 13px; opacity: 1; }
 .support { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; opacity: .45; border-radius: 6px; }
 .support:hover, .support:focus-visible { opacity: 1; background: var(--field); color: var(--accent-text); }
+input.hex { width: 84px; padding: 4px 8px; font: 12px ui-monospace, Menlo, Consolas, monospace; text-transform: lowercase; }
+input.hex.bad { border-color: #dc2626; outline-color: #dc2626; }
+.tb-pop input.hex { background: #ffffff14; border-color: #ffffff2e; color: #e5e7eb; }
+.dialog label input.hex { width: 84px; }
