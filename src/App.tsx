@@ -1,4 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import SupportLink from "./components/SupportLink";
 import { useEffect, useState } from "react";
 import ExportDialog from "./components/ExportDialog";
 import { Icons } from "./components/icons";
@@ -102,6 +103,7 @@ export default function App() {
         <button className="hbtn" onClick={() => void saveProject(true)} title="Save as (⇧⌘/Ctrl+S)">{Icons.saveAs}<span>Save as</span></button>
         <button className="hbtn" onClick={() => setExporting(true)} title="Export to PDF, HTML or Markdown">{Icons.export}<span>Export</span></button>
         <span className="dim path" title={filePath ?? ""}>{filePath ? filePath.split(/[\\/]/).pop() : "Unsaved"}</span>
+        <SupportLink />
         <ThemePicker />
       </header>
       <aside>
