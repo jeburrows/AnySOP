@@ -2,7 +2,10 @@
 
 Create step-by-step instruction manuals and standard operating procedures (SOPs). Paste screenshots, annotate them, write Markdown instructions, reorder and nest steps, then export a polished PDF, HTML page or Markdown bundle. Works on macOS and Windows.
 
-<!-- Add screenshots here, e.g. docs/screenshots/editor.png and docs/screenshots/export.png -->
+<p align="center">
+  <img src="docs/screenshots/editor.png" alt="The AnySOP editor: step list on the left, Markdown instructions and screenshot area on the right" width="49%">
+  <img src="docs/screenshots/export.png" alt="The AnySOP export dialog with template, layout, font, color and branding options" width="49%">
+</p>
 
 > Status: early development (0.1). Projects save as `.anysop` files (older `.sopit` files still open).
 

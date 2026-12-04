@@ -10,6 +10,8 @@ Download the installer for your system from the [Releases](https://github.com/je
 
 Click **New**. In the left panel, give the manual a **Title** and, if you like, a short description. These appear at the top of every export.
 
+![The AnySOP editor](screenshots/editor.png)
+
 ## 3. Add steps
 
 Each step is a screenshot plus its instructions. There are four ways to add one:
@@ -60,6 +62,8 @@ Click **Export** and choose PDF, HTML or Markdown. For PDF and HTML you can set:
 - **Layout:** condensed, keep each step together, or one step per page.
 - **Fonts:** separate Headline, Sub-headline and Body fonts. Choose built-in styles or **Add font files…** to use your own `.ttf`/`.otf` files (Regular, Bold, Italic). Variable fonts embed at their default weight only, so for a specific weight use a static file. Make sure your font license allows embedding.
 - **Colors, logo, footer text, step numbers, screenshot corner rounding and alignment.**
+
+![The export dialog](screenshots/export.png)
 
 Use **Preview** to check the result before saving. When you have a look you like, save it as a **preset** (for example, your company name) and reuse it on every manual. Presets don't store your accent color.
 
