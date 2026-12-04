@@ -61,7 +61,7 @@ Click **Export** and choose PDF, HTML or Markdown. For PDF and HTML you can set:
 - **Fonts:** separate Headline, Sub-headline and Body fonts. Choose built-in styles or **Add font files…** to use your own `.ttf`/`.otf` files (Regular, Bold, Italic). Variable fonts embed at their default weight only, so for a specific weight use a static file. Make sure your font license allows embedding.
 - **Colors, logo, footer text, step numbers, screenshot corner rounding and alignment.**
 
-Use **Preview** to check the result before saving. When you have a look you like, save it as a **preset** (for example "Acme branded") and reuse it on every manual. Presets don't store your accent color.
+Use **Preview** to check the result before saving. When you have a look you like, save it as a **preset** (for example "Company branded") and reuse it on every manual. Presets don't store your accent color.
 
 ## Tips
 

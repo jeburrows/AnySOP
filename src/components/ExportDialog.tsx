@@ -232,7 +232,7 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
               </div>
               {naming && (
                 <span className="inline">
-                  <input autoFocus value={newName} maxLength={60} placeholder="Preset name, e.g. IITG branded" onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveNew(); }} />
+                  <input autoFocus value={newName} maxLength={60} placeholder="Preset name, e.g. Company branded" onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveNew(); }} />
                   <button className="primary" onClick={saveNew}>Save</button>
                   <button onClick={() => { setNaming(false); setPresetNote(null); }}>Cancel</button>
                 </span>
