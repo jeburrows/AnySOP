@@ -100,3 +100,12 @@ describe("size levels, arrows and text shadow", () => {
     expect(annotationsToSvg([{ ...t, shadow: false }], "", 100, 100)).not.toContain("shadow-");
   });
 });
+
+describe("svg ids", () => {
+  it("escapes annotation ids used in defs/filter references", () => {
+    const evil = 'x"/><a href="https://e.example">';
+    const svg = annotationsToSvg([mk("blur", evil), { ...(mk("text", evil) as TextAnn), shadow: true }], "data:x", 100, 100);
+    expect(svg).not.toContain("<a href");
+    expect(svg).toContain("&quot;");
+  });
+});

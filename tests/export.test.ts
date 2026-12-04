@@ -84,6 +84,11 @@ describe("html", () => {
   it("does not allow raw HTML from instructions", () => {
     const p = { ...project, steps: [mk({ instructions: "<script>alert(1)</script>" })] };
     expect(exportHtml(p, new Map(), DEFAULT_EXPORT)).not.toContain("<script>alert");
+    // ids are escaped in attributes even if a hostile id gets past load-time validation
+    p.steps[0].id = 'x"><img src=y onerror=alert(1)>';
+    const h = exportHtml(p, new Map(), DEFAULT_EXPORT);
+    expect(h).not.toContain("<img src=y");
+    expect(h).toContain("x&quot;&gt;&lt;img");
   });
 });
 

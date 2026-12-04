@@ -229,7 +229,7 @@ export function annotationsToSvg(anns: Annotation[], imageHref: string, imgW: nu
       }
       case "blur": {
         const b = normBox(a);
-        const id = `blur-${a.id}`;
+        const id = `blur-${esc(a.id)}`;
         defs.push(
           `<clipPath id="${id}-c"><rect x="${num(b.x)}" y="${num(b.y)}" width="${num(b.w)}" height="${num(b.h)}"/></clipPath>` +
             `<filter id="${id}-f" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${num(a.radius)}"/></filter>`,
@@ -246,7 +246,7 @@ export function annotationsToSvg(anns: Annotation[], imageHref: string, imgW: nu
           .join("");
         let filter = "";
         if (a.shadow) {
-          const fid = `shadow-${a.id}`;
+          const fid = `shadow-${esc(a.id)}`;
           const d = Math.max(1.5, a.size * 0.06);
           defs.push(
             `<filter id="${fid}" x="-10%" y="-10%" width="125%" height="135%">` +

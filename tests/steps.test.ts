@@ -61,6 +61,15 @@ describe("persistence", () => {
     expect(Object.keys(out.media)).toEqual(["m1"]);
     expect(Array.from(out.media.m1)).toEqual(Array.from(png));
   });
+  it("rejects step and annotation ids that could break out of HTML/SVG attributes", () => {
+    const evil = 'x"><img src=x onerror=alert(1)>';
+    const badStep = newProject();
+    badStep.steps[0].id = evil;
+    expect(() => deserializeProject(serializeProject(badStep, {}))).toThrow(/step id/);
+    const badAnn = newProject();
+    badAnn.steps[0].annotations = [{ kind: "blur", id: evil } as never];
+    expect(() => deserializeProject(serializeProject(badAnn, {}))).toThrow(/annotation id/);
+  });
   it("rejects files without project.json", () => {
     expect(() => deserializeProject(serializeProject(newProject(), {}).slice(0, 0))).toThrow();
   });

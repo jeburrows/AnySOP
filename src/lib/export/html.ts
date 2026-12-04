@@ -96,7 +96,7 @@ export function exportHtml(project: Project, images: Map<string, Uint8Array>, o:
   const title = stripMarkdown(project.title) || "Untitled manual";
   const toc = steps.length > 1
     ? `<nav class="toc"><strong>Contents</strong><ol>${steps
-        .map((s) => `<li style="padding-left:${(s.step.level - 1) * 18}px"><a href="#step-${s.step.id}">${o.showStepNumbers ? esc(s.number) + ". " : ""}${esc(stripMarkdown(s.heading))}</a></li>`)
+        .map((s) => `<li style="padding-left:${(s.step.level - 1) * 18}px"><a href="#step-${esc(s.step.id)}">${o.showStepNumbers ? esc(s.number) + ". " : ""}${esc(stripMarkdown(s.heading))}</a></li>`)
         .join("")}</ol></nav>`
     : "";
   const body = steps
@@ -107,7 +107,7 @@ export function exportHtml(project: Project, images: Map<string, Uint8Array>, o:
       const img = png ? `<div class="shot"><img src="${toDataUrl(png)}" alt="${esc(step.image?.alt || stripMarkdown(heading))}"></div>` : "";
       const text = step.instructions.trim() ? `<div class="instructions">${md.render(step.instructions)}</div>` : "";
       const parts = step.instructionsPosition === "above" ? text + img : img + text;
-      const head = `<${tag} id="step-${step.id}">${numbered ? `<span class="num">${esc(number)}${o.template === "modern" ? "" : "."}</span>` : ""}${step.title.trim() ? md.renderInline(step.title) : esc(heading)}</${tag}>`;
+      const head = `<${tag} id="step-${esc(step.id)}">${numbered ? `<span class="num">${esc(number)}${o.template === "modern" ? "" : "."}</span>` : ""}${step.title.trim() ? md.renderInline(step.title) : esc(heading)}</${tag}>`;
       return `<section class="step level-${step.level}${numbered ? " numbered" : ""}">${head}${parts}</section>`;
     })
     .join("\n");
