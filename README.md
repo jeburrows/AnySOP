@@ -10,11 +10,11 @@ Create step-by-step instruction manuals and standard operating procedures (SOPs)
 
 - **Screenshots in seconds:** take a screenshot with your system tool (macOS ⇧⌘4, Windows ⊞⇧S), then paste it into AnySOP (⌘/Ctrl+V) or drop image files onto the window. Each image becomes a step.
 - **Annotations:** lines and arrows, rectangles, ovals, highlights, blur, text labels and numbered markers, plus crop, undo/redo and reorder-in-front/behind.
-- **Markdown instructions:** a formatting toolbar and shortcuts (⌘/Ctrl+B, I, K), list continuation, and a live preview.
+- **Markdown instructions:** a formatting toolbar and shortcuts (⌘/Ctrl+B, I, K), Tab to indent lists, list continuation, and Markdown, side-by-side or preview views.
 - **Nested steps:** up to five levels, with drag-and-drop ordering and automatic numbering (1, 1.1, 1.1.1).
 - **Three exports:** PDF, a single self-contained HTML file, and Markdown with images.
-- **Branding:** Clean, Corporate and Technical templates; three page layouts (condensed, keep steps together, one step per page); separate Headline, Sub-headline and Body fonts, using fonts from your own .ttf/.otf files; colors; logo (PNG, JPEG or SVG); footer text; rounded screenshot corners; and saved export presets.
-- **Your theme color:** pick any accent color for the app.
+- **Branding:** Clean, Modern, Corporate and Technical templates; three page layouts (condensed, keep steps together, one step per page); separate Headline, Sub-headline and Body fonts, using fonts from your own .ttf/.otf files; colors; logo (PNG, JPEG or SVG); footer text; rounded screenshot corners and left/center alignment; and saved export presets.
+- **Your theme color:** pick any accent color for the app; it follows your system's light or dark setting.
 
 ## Installing
 
@@ -27,13 +27,15 @@ The installers are not code-signed yet, so your computer will warn you the first
 
 ## Using it
 
-1. **New** starts a manual. Give it a title and an optional description (left panel).
-2. Paste or drop screenshots to add steps, or use **Add step** for a text-only step.
+New here? See the [Getting started guide](docs/getting-started.md) for a walkthrough.
+
+1. **New** starts a manual. Give it a **Title** and an optional description (left panel).
+2. Paste, drop or **Browse** for screenshots to add steps, or use **Add step** for a text-only step.
 3. Select a step, annotate the screenshot, and write its instructions in Markdown.
 4. Drag steps to reorder them; use the indent/outdent buttons to nest.
 5. **Export** picks the format, template, layout, fonts, colors and logo. Save the combination as a preset to reuse it.
 
-Fonts come from your own files: in **Export**, choose **Add font files…** for each of Headline, Sub-headline and Body and pick the `.ttf`/`.otf` files (Regular, Bold, Italic) of a family. They're kept in the app and embedded in PDF and HTML exports. Make sure your font license allows embedding.
+Fonts come from your own files: in **Export**, choose **Add font files…** for each of Headline, Sub-headline and Body and pick the `.ttf`/`.otf` files (Regular, Bold, Italic) of a family. They're kept in the app and embedded in PDF and HTML exports. Variable fonts use their default weight only; use static files for a specific weight. Make sure your font license allows embedding.
 
 ## Develop
 
