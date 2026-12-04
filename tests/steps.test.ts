@@ -70,6 +70,13 @@ describe("persistence", () => {
     badAnn.steps[0].annotations = [{ kind: "blur", id: evil } as never];
     expect(() => deserializeProject(serializeProject(badAnn, {}))).toThrow(/annotation id/);
   });
+  it("rejects step levels that are not whole numbers from 1 to 5", () => {
+    for (const bad of ['1"><b>', 0, 6, 1.5, NaN, null]) {
+      const p = newProject();
+      (p.steps[0] as { level: unknown }).level = bad;
+      expect(() => deserializeProject(serializeProject(p, {}))).toThrow(/step level/);
+    }
+  });
   it("rejects files without project.json", () => {
     expect(() => deserializeProject(serializeProject(newProject(), {}).slice(0, 0))).toThrow();
   });

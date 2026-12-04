@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { FORMAT_VERSION, type MediaMap, type Project } from "./model";
+import { FORMAT_VERSION, MAX_LEVEL, type MediaMap, type Project } from "./model";
 
 /** .anysop = zip { project.json, media/<mediaId>.png } */
 export function serializeProject(project: Project, media: MediaMap): Uint8Array {
@@ -21,6 +21,7 @@ function assertSafeIds(project: Project) {
   if (!Array.isArray(project.steps)) throw new Error("Not an AnySOP file: steps are missing");
   for (const s of project.steps) {
     if (typeof s?.id !== "string" || !SAFE_ID.test(s.id)) throw new Error("This file has an invalid step id");
+    if (!Number.isInteger(s.level) || s.level < 1 || s.level > MAX_LEVEL) throw new Error("This file has an invalid step level");
     if (s.annotations !== undefined && !Array.isArray(s.annotations)) throw new Error("This file has invalid annotations");
     for (const a of s.annotations ?? []) {
       if (typeof a?.id !== "string" || !SAFE_ID.test(a.id)) throw new Error("This file has an invalid annotation id");
