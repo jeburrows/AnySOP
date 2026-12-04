@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Dropdown from "./Dropdown";
 import HexInput from "./HexInput";
 import { toPng } from "../lib/files";
@@ -175,6 +175,15 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
     const styles = lib ? ` (${lib.faces.map(styleLabel).join(", ")})` : "";
     return `${label}: ${n ?? ({ sans: "Sans-serif", serif: "Serif", mono: "Monospace", custom: "Sans-serif" } as const)[c.family]}${styles}`;
   }).join("; ");
+
+  // Remember the working state as it changes (not only on export), so reopening shows the preset together with the settings it was last used with.
+  const latest = useRef({ presetId, o });
+  latest.current = { presetId, o };
+  useEffect(() => {
+    const t = setTimeout(() => saveLast(presetId, toSettings(o)), 300);
+    return () => clearTimeout(t);
+  }, [presetId, o]);
+  useEffect(() => () => saveLast(latest.current.presetId, toSettings(latest.current.o)), []); // flush when the dialog closes
 
   const go = async () => {
     setBusy(true);
