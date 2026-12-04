@@ -1,8 +1,9 @@
 import MarkdownIt from "markdown-it";
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, appendBezierCurve, clip, closePath, endPath, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setLineWidth, setStrokingColor, stroke } from "pdf-lib";
+import { PDFDocument, PDFFont, PDFPage, StandardFonts, appendBezierCurve, clip, closePath, endPath, fill, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setFillingColor, setLineWidth, setStrokingColor, stroke } from "pdf-lib";
 import type { Project } from "../model";
 import { planSteps, stripMarkdown } from "./common";
+import { onAccent } from "../theme";
 import { faceBytes, fontKey, type LoadedFont } from "./fonts";
 import { customName, headingColor, hexToRgb, imageRadiusPx, resolveColors, templateInfo, type ExportOptions, type FontChoice, type Layout } from "./options";
 
@@ -148,9 +149,11 @@ export async function exportPdf(
   const top = ph - MARGIN - HEADER_H;
   const bottom = MARGIN + FOOTER_H;
   const accent = col(o.accent);
+  const onAccentRgb = (() => { const [r, g, b] = hexToRgb(onAccent(hexToRgb(o.accent))); return rgb(r / 255, g / 255, b / 255); })();
   const colors = resolveColors(o);
   const INK = col(colors.body);
   const tpl = templateInfo(o.template);
+  const modern = o.template === "modern";
   const M = METRICS[o.layout];
 
   let page: PDFPage = doc.addPage([pw, ph]);
@@ -183,6 +186,11 @@ export async function exportPdf(
       appendBezierCurve(x, y + r - k, x + r - k, y, x + r, y),
       closePath(),
     ];
+  };
+  /** Filled rounded rectangle (pdf-lib has no corner radius option). */
+  const fillRounded = (x: number, y: number, w: number, h: number, r: number, color: ReturnType<typeof rgb>) => {
+    if (dry) return;
+    page.pushOperators(pushGraphicsState(), setFillingColor(color), ...roundedPath(x, y, w, h, r), fill(), popGraphicsState());
   };
   /** Screenshot clipped to rounded corners, with a thin matching outline. */
   const drawRoundedImage = (img: Awaited<ReturnType<PDFDocument["embedPng"]>>, x: number, y: number, w: number, h: number, r: number) => {
@@ -253,13 +261,22 @@ export async function exportPdf(
   const titleBlockH = 56;
   if (tpl.band) rect({ x: 0, y: y - titleBlockH + 18, width: pw, height: titleBlockH, color: accent });
   const maxTitleW = contentW - (logoDims ? logoDims.w + 16 : 0);
-  let ts = 24;
+  let ts = modern ? 30 : 24;
   while (ts > 14 && fonts.headline.bold.widthOfTextAtSize(title, ts) > maxTitleW) ts -= 1;
-  text(title, { x: MARGIN, y: y - ts, size: ts, font: fonts.headline.bold, color: col(colors.title) });
-  if (logo && logoDims) page.drawImage(logo, { x: pw - MARGIN - logoDims.w, y: y - logoDims.h + 8, width: logoDims.w, height: logoDims.h });
-  y -= titleBlockH - 6;
-  if (!tpl.band) line({ start: { x: MARGIN, y: y + 10 }, end: { x: pw - MARGIN, y: y + 10 }, thickness: 2.5, color: accent });
-  y -= o.layout === "condensed" ? 8 : 14;
+  if (modern) {
+    // short accent bar, then a large title with plenty of air and no full-width rule
+    rect({ x: MARGIN, y: y - 5, width: 44, height: 5, color: accent });
+    text(title, { x: MARGIN, y: y - 5 - 14 - ts, size: ts, font: fonts.headline.bold, color: col(colors.title) });
+    if (logo && logoDims) page.drawImage(logo, { x: pw - MARGIN - logoDims.w, y: y - 19 - ts + 2, width: logoDims.w, height: logoDims.h });
+    y -= 5 + 14 + ts + 16;
+    y -= o.layout === "condensed" ? 4 : 10;
+  } else {
+    text(title, { x: MARGIN, y: y - ts, size: ts, font: fonts.headline.bold, color: col(colors.title) });
+    if (logo && logoDims) page.drawImage(logo, { x: pw - MARGIN - logoDims.w, y: y - logoDims.h + 8, width: logoDims.w, height: logoDims.h });
+    y -= titleBlockH - 6;
+    if (!tpl.band) line({ start: { x: MARGIN, y: y + 10 }, end: { x: pw - MARGIN, y: y + 10 }, thickness: 2.5, color: accent });
+    y -= o.layout === "condensed" ? 8 : 14;
+  }
   if (project.description.trim()) { drawBlocks(toBlocks(project.description), MARGIN, contentW, M.body); y -= o.layout === "condensed" ? 4 : 10; }
 
   // ---- steps
@@ -276,12 +293,28 @@ export async function exportPdf(
     const imgH = embedded ? embedded.height * Math.min(w / embedded.width, maxImgH / embedded.height, 1) : 0;
     const imageFirst = step.instructionsPosition === "below" || !step.instructions.trim();
     const hcolor = col(headingColor(colors, step.level));
-    const label = stripMarkdown(makeLabel(o.showStepNumbers));
+    const label = stripMarkdown(makeLabel(o.showStepNumbers && !modern));
+    const showPill = modern && o.showStepNumbers && step.title.trim() !== "";
 
     const drawStep = () => {
       // keep the heading with what follows it
       ensure(hsize * 1.4 + 8 + (imageFirst ? imgH + M.imgGap : 60));
-      drawRuns([{ text: label, bold: true, italic: false, code: false, link: false }], x0, w, hsize, { color: hcolor, forceBold: true, set: step.level <= 1 ? fonts.headline : fonts.sub });
+      let off = 0;
+      if (modern) {
+        // step marker drawn inline before the heading: an accent pill with the number, or a small accent bar
+        if (showPill) {
+          const num = plan[i].number;
+          const numW = fonts.headline.bold.widthOfTextAtSize(num, 9);
+          const pillW = Math.max(18, numW + 12), pillH = 16, mid = y - hsize * 0.64;
+          fillRounded(x0, mid - pillH / 2, pillW, pillH, pillH / 2, accent);
+          text(num, { x: x0 + (pillW - numW) / 2, y: mid - 3.2, size: 9, font: fonts.headline.bold, color: onAccentRgb });
+          off = pillW + 8;
+        } else {
+          fillRounded(x0, y - hsize * 0.98, 3.5, hsize * 0.92, 1.75, accent);
+          off = 11;
+        }
+      }
+      drawRuns([{ text: label, bold: true, italic: false, code: false, link: false }], x0 + off, w - off, hsize, { color: hcolor, forceBold: true, set: step.level <= 1 ? fonts.headline : fonts.sub });
       y -= 4;
       const drawImage = () => {
         if (!embedded) return;
@@ -300,7 +333,11 @@ export async function exportPdf(
       };
       const drawText = () => { if (step.instructions.trim()) drawBlocks(toBlocks(step.instructions), x0, w, M.body); };
       if (step.instructionsPosition === "above") { drawText(); drawImage(); } else { drawImage(); drawText(); }
-      y -= M.stepGap;
+      if (modern && i < plan.length - 1 && o.layout !== "perPage") {
+        y -= M.stepGap / 2;
+        line({ start: { x: MARGIN, y }, end: { x: pw - MARGIN, y }, thickness: 0.5, color: rgb(0.9, 0.91, 0.94) });
+        y -= M.stepGap / 2;
+      } else y -= M.stepGap;
     };
 
     if (o.layout === "perPage") {
@@ -317,7 +354,7 @@ export async function exportPdf(
   pages.forEach((p, i) => {
     if (i > 0) {
       p.drawText(title, { x: MARGIN, y: ph - MARGIN - 12, size: 9, font: fonts.body.regular, color: MUTED });
-      p.drawLine({ start: { x: MARGIN, y: ph - MARGIN - 20 }, end: { x: pw - MARGIN, y: ph - MARGIN - 20 }, thickness: 0.5, color: accent });
+      p.drawLine({ start: { x: MARGIN, y: ph - MARGIN - 20 }, end: { x: pw - MARGIN, y: ph - MARGIN - 20 }, thickness: 0.5, color: modern ? rgb(0.88, 0.9, 0.93) : accent });
     }
     p.drawLine({ start: { x: MARGIN, y: MARGIN + 18 }, end: { x: pw - MARGIN, y: MARGIN + 18 }, thickness: 0.5, color: rgb(0.85, 0.87, 0.9) });
     if (o.footerText.trim()) p.drawText(clean(o.footerText.trim()), { x: MARGIN, y: MARGIN + 4, size: 9, font: fonts.body.regular, color: MUTED });

@@ -1,6 +1,6 @@
 import { fontKey, isValidFontName } from "./fonts";
 export type FontFamily = "sans" | "serif" | "mono";
-export type TemplateId = "clean" | "corporate" | "technical";
+export type TemplateId = "clean" | "modern" | "corporate" | "technical";
 export type PageSize = "letter" | "a4";
 /** How steps are laid out across pages (PDF) and when printing the HTML. */
 export type Layout = "condensed" | "together" | "perPage";
@@ -76,6 +76,7 @@ export interface TemplateInfo {
 
 export const TEMPLATES: TemplateInfo[] = [
   { id: "clean", name: "Clean", band: false },
+  { id: "modern", name: "Modern", band: false },
   { id: "corporate", name: "Corporate", band: true },
   { id: "technical", name: "Technical", band: false },
 ];

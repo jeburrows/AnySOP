@@ -88,7 +88,7 @@ describe("html", () => {
 });
 
 describe("pdf", () => {
-  it.each(["clean", "corporate", "technical"] as const)("builds a valid PDF (%s)", async (template) => {
+  it.each(["clean", "modern", "corporate", "technical"] as const)("builds a valid PDF (%s)", async (template) => {
     const logo = { png: png(120, 40, [200, 30, 60]), width: 120, height: 40 };
     const bytes = await exportPdf(project, images, { ...DEFAULT_EXPORT, template, accent: template === "corporate" ? "#1e3a5f" : "#2563eb", footerText: "Acme IT - Internal", logo, fonts: { headline: { family: template === "technical" ? "mono" : "sans", custom: "" }, subHeadline: { family: "sans", custom: "" }, body: { family: template === "technical" ? "mono" : "sans", custom: "" } } });
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
@@ -204,5 +204,20 @@ describe("screenshot corners", () => {
     expect(rounded).toMatch(/ c\n/); // curve segments
     expect(rounded).toMatch(/W\nn\n/); // clip
     expect(square).not.toMatch(/W\nn\n/);
+  });
+});
+
+describe("modern template", () => {
+  it("emits modern HTML styling and works in every layout (with and without step numbers)", async () => {
+    for (const layout of ["condensed", "together", "perPage"] as const) {
+      for (const showStepNumbers of [false, true]) {
+        const o = { ...DEFAULT_EXPORT, template: "modern" as const, layout, showStepNumbers };
+        const h = exportHtml(project, images, o);
+        expect(h).toContain("tpl-modern");
+        expect(h).toContain("border-radius: 18px");
+        const pdf = await exportPdf(project, images, o);
+        expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
+      }
+    }
   });
 });
