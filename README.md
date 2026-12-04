@@ -60,6 +60,12 @@ git push origin v0.1.0
 
 GitHub Actions builds the macOS and Windows installers and attaches them to a **draft** release for you to review and publish.
 
+## Acknowledgments
+
+AnySOP was inspired by [Clarify-it](https://www.clarify-it.com), a screenshot-and-instructions manual creator that made documenting a process quick and enjoyable. When it was no longer being developed, AnySOP was started to carry the idea forward as free, open-source software for macOS and Windows. Thank you to the people behind Clarify-it for showing how good this kind of tool can be.
+
+AnySOP is an independent project. It is not affiliated with or endorsed by Clarify-it or its makers, and it shares no code with it. "Clarify-it" is the name of its respective owners.
+
 ## License
 
 AnySOP is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE). Anyone, including businesses, may use, modify and share it. If you distribute a modified version, you must release it under the same license with its source code.
