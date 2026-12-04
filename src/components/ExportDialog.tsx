@@ -10,7 +10,7 @@ import {
   type ColorSet, type ExportOptions, type FontChoice, type FontRole, type ImageAlign, type ImageRadius, type Layout, type TemplateId,
 } from "../lib/export/options";
 import {
-  cleanName, fromSettings, loadLast, loadPresets, nameTaken, saveLast, savePresets, toSettings, type Preset,
+  cleanName, fromSettings, loadLast, loadPresets, nameTaken, saveLast, savePresets, settingsKey, toSettings, type Preset,
 } from "../lib/export/presets";
 import { loadAccent } from "../lib/theme";
 import { useStore } from "../lib/store";
@@ -62,8 +62,8 @@ export default function ExportDialog({ onClose }: { onClose(): void }) {
   const logoUrl = useObjectUrl(o.logo?.png);
   const colors = resolveColors(o);
   const selected = presets.find((p) => p.id === presetId);
-  const settingsJson = useMemo(() => JSON.stringify(toSettings(o)), [o]);
-  const dirty = !!selected && JSON.stringify(selected.settings) !== settingsJson;
+  const currentKey = useMemo(() => settingsKey(toSettings(o)), [o]);
+  const dirty = !!selected && settingsKey(selected.settings) !== currentKey;
 
   const commitPresets = (next: Preset[], okText: string): boolean => {
     if (!savePresets(next)) {

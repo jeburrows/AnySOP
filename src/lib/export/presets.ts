@@ -76,6 +76,9 @@ export function normalizeSettings(raw: unknown): ExportSettings {
   };
 }
 
+/** Order-independent comparison key: two settings that mean the same thing always produce the same string. */
+export const settingsKey = (s: ExportSettings): string => JSON.stringify(normalizeSettings(s));
+
 const defaultStore = (): Store | null => { try { return localStorage; } catch { return null; } };
 
 export function loadPresets(store: Store | null = defaultStore()): Preset[] {

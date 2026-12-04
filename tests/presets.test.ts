@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EXPORT } from "../src/lib/export/options";
-import { cleanName, fromSettings, loadLast, loadPresets, nameTaken, normalizeSettings, PRESETS_KEY, savePresets, saveLast, toSettings } from "../src/lib/export/presets";
+import { cleanName, fromSettings, loadLast, loadPresets, nameTaken, normalizeSettings, PRESETS_KEY, savePresets, saveLast, settingsKey, toSettings } from "../src/lib/export/presets";
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 
@@ -47,5 +47,15 @@ describe("export presets", () => {
     expect(nameTaken(list, "  iitg ")).toBe(true);
     expect(nameTaken(list, "iitg", "a")).toBe(false);
     expect(cleanName("  a   b ")).toBe("a b");
+  });
+});
+
+describe("settingsKey", () => {
+  it("is unchanged by a load/convert round trip (so a saved preset isn't shown as modified)", () => {
+    const saved = normalizeSettings({ template: "modern", footerText: "Hi", colors: { body: "#112233" } });
+    const roundTrip = toSettings(fromSettings(saved, "#2563eb"));
+    expect(JSON.stringify(roundTrip)).not.toBe(JSON.stringify(saved)); // key order differs...
+    expect(settingsKey(roundTrip)).toBe(settingsKey(saved)); // ...but the settings are the same
+    expect(settingsKey({ ...saved, template: "clean" })).not.toBe(settingsKey(saved));
   });
 });
