@@ -1,4 +1,4 @@
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { message, open, save } from "@tauri-apps/plugin-dialog";
 import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { deserializeProject, serializeProject } from "./persist";
 import { normalizeSvg, svgIntrinsicSize } from "./svg";
@@ -12,9 +12,24 @@ const openFilters = [{ name: "AnySOP project", extensions: ["anysop", "sopit"] }
 export async function openProject(beforeLoad?: () => Promise<boolean>) {
   const path = await open({ multiple: false, filters: openFilters });
   if (typeof path !== "string") return;
+  await openProjectAt(path, beforeLoad);
+}
+
+/** Open a specific project file (used for files opened from the OS, e.g. a double-click). */
+export async function openProjectAt(path: string, beforeLoad?: () => Promise<boolean>) {
   if (beforeLoad && !(await beforeLoad())) return;
   const { project, media } = deserializeProject(await readFile(path));
   useStore.getState().load(project, media, path);
+}
+
+/** Open a file the OS handed us; problems are shown to the person instead of failing silently. */
+export async function openFromOs(path: string, beforeLoad?: () => Promise<boolean>) {
+  try {
+    await openProjectAt(path, beforeLoad);
+  } catch (e) {
+    const name = path.split(/[\\/]/).pop();
+    await message(`${name} could not be opened.\n\n${e instanceof Error ? e.message : String(e)}`, { title: "AnySOP", kind: "error" });
+  }
 }
 
 /** Resolves true only if the file was written (false if the user cancelled the save dialog). */

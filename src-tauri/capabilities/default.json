@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Main window permissions",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-destroy", "dialog:allow-open", "dialog:allow-save", "fs:allow-read-file", "fs:allow-write-file", { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://buymeacoffee.com/jeburrows" }] }]
+  "permissions": ["core:default", "core:window:allow-destroy", "dialog:allow-open", "dialog:allow-save", "dialog:allow-message", "fs:allow-read-file", "fs:allow-write-file", { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://buymeacoffee.com/jeburrows" }] }]
 }

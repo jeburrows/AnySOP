@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import SupportLink from "./components/SupportLink";
 import { useEffect, useState } from "react";
@@ -7,7 +9,7 @@ import ThemePicker from "./components/ThemePicker";
 import StepEditor from "./components/StepEditor";
 import StepList from "./components/StepList";
 import UnsavedDialog from "./components/UnsavedDialog";
-import { openProject, saveProject, toPng } from "./lib/files";
+import { openFromOs, openProject, saveProject, toPng } from "./lib/files";
 import { confirmUnsaved } from "./lib/guard";
 import { newProject } from "./lib/model";
 import { useStore } from "./lib/store";
@@ -76,6 +78,26 @@ export default function App() {
     };
     window.addEventListener("beforeunload", beforeUnload);
     return () => { cancelled = true; unlisten?.(); window.removeEventListener("beforeunload", beforeUnload); };
+  }, []);
+
+  // A project opened from the OS (double-click, "Open with"): the shell queues the path; load it at launch and whenever another arrives.
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    let busy = false;
+    const pickUp = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const paths = await invoke<string[]>("take_opened_files");
+        const path = paths[paths.length - 1]; // one project is open at a time
+        if (path) await openFromOs(path, okToLeave);
+      } finally { busy = false; }
+    };
+    // listen first, then check what is already waiting, so a file arriving in between is not missed
+    void listen("open-file", () => void pickUp()).then((u) => { if (cancelled) u(); else unlisten = u; void pickUp(); });
+    return () => { cancelled = true; unlisten?.(); };
   }, []);
 
   useEffect(() => {
